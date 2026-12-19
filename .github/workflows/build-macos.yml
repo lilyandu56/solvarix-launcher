@@ -31,30 +31,42 @@ jobs:
       - name: Installer la CLI Tauri
         run: cargo install tauri-cli --version "^2" --locked
 
-      - name: Regénérer les icônes en RGBA (PNG et ICO)
+      - name: Regénérer icon.png et icon.ico en RGBA
         run: |
           python3 -m pip install --quiet --break-system-packages pillow || python3 -m pip install --quiet pillow
           python3 - <<'EOF'
           from PIL import Image
           img = Image.open("src-tauri/icons/icon.png").convert("RGBA")
           img.save("src-tauri/icons/icon.png", "PNG")
-          print("icon.png RGBA :", img.mode, img.size)
           img.save("src-tauri/icons/icon.ico", format="ICO",
-                   sizes=[(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)])
-          check = Image.open("src-tauri/icons/icon.ico")
-          print("icon.ico regénéré :", check.info.get("sizes"))
+                   sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])
+          # Vérification : toutes les entrées PNG de l'ICO doivent être RGBA (color type 6)
+          data = open("src-tauri/icons/icon.ico","rb").read()
+          import struct
+          n = struct.unpack_from("<H", data, 4)[0]
+          for i in range(n):
+              off = struct.unpack_from("<I", data, 6 + 16*i + 12)[0]
+              if data[off:off+4] == b"\x89PNG":
+                  ct = data[off+25]
+                  assert ct == 6, f"entrée {i} non RGBA (color type {ct})"
+          print("icon.ico OK :", n, "entrées vérifiées")
           EOF
 
-      - name: Compiler le .dmg
+      - name: Compiler l'app macOS (.app)
         working-directory: src-tauri
-        run: cargo tauri build --bundles dmg app
+        run: cargo tauri build --bundles app
 
-      - name: Renommer le .dmg
+      - name: Créer le .dmg avec hdiutil
         run: |
           TAG="${{ inputs.tag || github.ref_name }}"
-          DMG=$(find src-tauri/target/release/bundle/dmg -name "*.dmg" | head -n1)
-          test -n "$DMG"
-          mv "$DMG" "Solvarix-${TAG}-macos.dmg"
+          APP=$(find src-tauri/target/release/bundle/macos -maxdepth 1 -name "*.app" | head -n1)
+          test -n "$APP"
+          echo "App : $APP"
+          mkdir -p dmg-src
+          cp -R "$APP" dmg-src/
+          ln -s /Applications dmg-src/Applications
+          hdiutil create -volname "Solvarix ${TAG}" -srcfolder dmg-src -ov -format UDZO "Solvarix-${TAG}-macos.dmg"
+          ls -lh Solvarix-*-macos.dmg
 
       - uses: actions/upload-artifact@v4
         with:
