@@ -5,6 +5,14 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag à compiler (ex: v26.12.8)"
+        required: true
+      private_repo:
+        description: "Dépôt privé où ajouter le .dmg (ex: lilyandu56/SolvarixLauncher)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -13,22 +21,47 @@ jobs:
   build:
     runs-on: macos-14
     steps:
-      - uses: actions/checkout@v4
+      - name: Récupérer le code du tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
 
       - uses: dtolnay/rust-toolchain@stable
 
-      - name: Installer les dépendances Tauri (CLI)
+      - name: Installer la CLI Tauri
         run: cargo install tauri-cli --version "^2" --locked
 
       - name: Compiler le .dmg
         working-directory: src-tauri
         run: cargo tauri build --bundles dmg app
 
-      - name: Lister les bundles produits
-        run: find src-tauri/target/release/bundle -maxdepth 2 -name "*.dmg" -print
+      - name: Renommer le .dmg
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          DMG=$(find src-tauri/target/release/bundle/dmg -name "*.dmg" | head -n1)
+          test -n "$DMG"
+          mv "$DMG" "Solvarix-${TAG}-macos.dmg"
 
       - uses: actions/upload-artifact@v4
         with:
           name: solvarix-macos
-          path: src-tauri/target/release/bundle/dmg/*.dmg
+          path: Solvarix-*-macos.dmg
           if-no-files-found: error
+
+  ajouter-au-depot-prive:
+    needs: build
+    if: inputs.private_repo != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: solvarix-macos
+
+      - name: Ajouter le .dmg à la release privée
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_UPLOAD_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          PRIVATE_REPO: ${{ inputs.private_repo }}
+        run: |
+          gh release upload "$TAG" Solvarix-*-macos.dmg --repo "$PRIVATE_REPO" --clobber
+          echo "Ajouté à $PRIVATE_REPO ($TAG)"
