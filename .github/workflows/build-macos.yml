@@ -31,15 +31,18 @@ jobs:
       - name: Installer la CLI Tauri
         run: cargo install tauri-cli --version "^2" --locked
 
-      - name: Convertir l'icône en RGBA (requis par Tauri pour macOS)
+      - name: Regénérer les icônes en RGBA (PNG et ICO)
         run: |
           python3 -m pip install --quiet --break-system-packages pillow || python3 -m pip install --quiet pillow
           python3 - <<'EOF'
           from PIL import Image
-          for f in ["src-tauri/icons/icon.png"]:
-              img = Image.open(f).convert("RGBA")
-              img.save(f, "PNG")
-              print("Converti en RGBA :", f, img.mode, img.size)
+          img = Image.open("src-tauri/icons/icon.png").convert("RGBA")
+          img.save("src-tauri/icons/icon.png", "PNG")
+          print("icon.png RGBA :", img.mode, img.size)
+          img.save("src-tauri/icons/icon.ico", format="ICO",
+                   sizes=[(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)])
+          check = Image.open("src-tauri/icons/icon.ico")
+          print("icon.ico regénéré :", check.info.get("sizes"))
           EOF
 
       - name: Compiler le .dmg
