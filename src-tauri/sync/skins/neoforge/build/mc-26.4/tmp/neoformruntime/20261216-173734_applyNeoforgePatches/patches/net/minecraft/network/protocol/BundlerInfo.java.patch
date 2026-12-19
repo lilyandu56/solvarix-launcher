@@ -1,0 +1,49 @@
+--- a/net/minecraft/network/protocol/BundlerInfo.java
++++ b/net/minecraft/network/protocol/BundlerInfo.java
+@@ -7,7 +_,9 @@
+ import net.minecraft.network.PacketListener;
+ import org.jspecify.annotations.Nullable;
+ 
+-public interface BundlerInfo {
++import net.neoforged.neoforge.common.extensions.BundlerInfoExtension;
++
++public interface BundlerInfo extends BundlerInfoExtension {
+     int BUNDLE_SIZE_LIMIT = 4096;
+ 
+     static <T extends PacketListener, P extends BundlePacket<? super T>> BundlerInfo createForPacket(
+@@ -27,6 +_,26 @@
+             }
+ 
+             @Override
++            public void unbundlePacket(Packet<?> bundlePacket, Consumer<Packet<?>> packetSender, io.netty.channel.ChannelHandlerContext context) {
++                if (bundlePacket.type() == bundlePacketType) {
++                    P p = (P)bundlePacket;
++                    java.util.List<Packet<?>> packets = net.neoforged.neoforge.network.registration.NetworkRegistry.filterGameBundlePackets(context, p.subPackets());
++                    if (packets.isEmpty()) {
++                        return;
++                    }
++                    if (packets.size() == 1) {
++                        packetSender.accept(packets.getFirst());
++                        return;
++                    }
++                    packetSender.accept(delimiterPacket);
++                    packets.forEach(packetSender);
++                    packetSender.accept(delimiterPacket);
++                } else {
++                    packetSender.accept(bundlePacket);
++                }
++            }
++
++            @Override
+             public BundlerInfo.@Nullable Bundler startPacketBundling(Packet<?> packet) {
+                 return packet == delimiterPacket ? new BundlerInfo.Bundler() {
+                     private final List<Packet<? super T>> bundlePackets = new ArrayList<>();
+@@ -50,6 +_,8 @@
+         };
+     }
+ 
++    /// @deprecated Use [#unbundlePacket(Packet, Consumer, io.netty.channel.ChannelHandlerContext)] instead, as it supports packet filtering and is more efficient.
++    @Deprecated
+     void unbundlePacket(Packet<?> packet, Consumer<Packet<?>> output);
+ 
+     BundlerInfo.@Nullable Bundler startPacketBundling(Packet<?> packet);

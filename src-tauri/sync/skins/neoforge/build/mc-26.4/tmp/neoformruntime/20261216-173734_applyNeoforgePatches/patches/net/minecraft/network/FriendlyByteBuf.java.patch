@@ -1,0 +1,25 @@
+--- a/net/minecraft/network/FriendlyByteBuf.java
++++ b/net/minecraft/network/FriendlyByteBuf.java
+@@ -54,7 +_,9 @@
+ import org.joml.Vector3fc;
+ import org.jspecify.annotations.Nullable;
+ 
+-public class FriendlyByteBuf extends ByteBuf {
++import net.neoforged.neoforge.common.extensions.IFriendlyByteBufExtension;
++
++public class FriendlyByteBuf extends ByteBuf implements IFriendlyByteBufExtension {
+     private final ByteBuf source;
+     public static final short MAX_STRING_LENGTH = 32767;
+     public static final int MAX_COMPONENT_STRING_LENGTH = 262144;
+@@ -1485,5 +_,11 @@
+     @Override
+     public boolean release(int decrement) {
+         return this.source.release(decrement);
++    }
++
++    /// Neo: {@return the underlaying "raw" byte buf}
++    @org.jetbrains.annotations.ApiStatus.Internal
++    public ByteBuf getSource() {
++        return this.source;
+     }
+ }

@@ -1,0 +1,157 @@
+/* ════════════════════════════════════════════════════════════════════
+   SOLVARIX · wow2 — style « Minecraft » : angles droits, biseaux, blocs.
+   Chargé APRÈS wow.css. Visuel uniquement : aucune logique du launcher.
+   Principes : 0 arrondi · boutons biseautés · panneaux « pierre sombre » ·
+   l'accent n'est réservé qu'à l'action principale · peu d'info à l'écran (blocs repliables).
+   ════════════════════════════════════════════════════════════════════ */
+:root {
+  --m-line: #05060a;
+  --m-face: #3b3f4c;
+  --m-panel: #161821;
+  --m-panel2: #0f1118;
+  --m-hi: rgba(255, 255, 255, .20);
+  --m-lo: rgba(0, 0, 0, .42);
+  --m-bevel: inset 2px 2px 0 var(--m-hi), inset -2px -2px 0 var(--m-lo);
+  --m-bevel-in: inset 2px 2px 0 rgba(0, 0, 0, .55), inset -2px -2px 0 rgba(255, 255, 255, .10);
+  --m-shadow-text: 2px 2px 0 rgba(0, 0, 0, .55);
+}
+
+/* ── 0 arrondi, partout (plus fort que les !important de wow.css) ───── */
+html body *:not(#_), html body *:not(#_)::before, html body *:not(#_)::after { border-radius: 0 !important; }
+html body ::-webkit-scrollbar-thumb { border-radius: 0 !important; border: 2px solid var(--m-line); background-color: #3b3f4c; }
+html body ::-webkit-scrollbar-thumb:hover { background-color: color-mix(in oklab, var(--accent) 60%, #3b3f4c); }
+html body ::-webkit-scrollbar-track { background: var(--m-panel2); }
+
+/* ── boutons : pierre biseautée ─────────────────────────────────────── */
+html body button, html body .btn {
+  padding: 8px 16px; border: 2px solid var(--m-line); background: var(--m-face); color: #f2f4fa; font-weight: 600; font-size: 13.5px;
+  text-shadow: var(--m-shadow-text); box-shadow: var(--m-bevel); transition: background .1s, box-shadow .1s, transform .1s;
+}
+html body button:hover, html body .btn:hover {
+  transform: none; color: #fff; border-color: var(--m-line); background: color-mix(in oklab, var(--accent) 34%, var(--m-face));
+  box-shadow: var(--m-bevel), 0 0 0 2px color-mix(in oklab, var(--accent) 75%, #fff);
+}
+html body button:active, html body .btn:active { transform: translateY(1px); box-shadow: var(--m-bevel-in); padding: 8px 16px; }
+html body button:disabled { background: #2a2d37; color: #787e90; box-shadow: var(--m-bevel-in); text-shadow: none; opacity: 1; }
+html body button.primary, html body .btn.primary, html body .sh-buy button, html body .sh-qa button.primary {
+  color: var(--on); border: 2px solid var(--m-line); text-shadow: none; font-weight: 800;
+  background: var(--accent); box-shadow: inset 2px 2px 0 rgba(255, 255, 255, .5), inset -2px -2px 0 rgba(0, 0, 0, .28), 0 4px 0 rgba(0, 0, 0, .55), 0 0 26px -8px var(--w-glow);
+}
+html body button.primary:hover, html body .btn.primary:hover, html body .sh-buy button:hover {
+  transform: translateY(-1px); filter: brightness(1.1); color: var(--on); background: var(--accent);
+  box-shadow: inset 2px 2px 0 rgba(255, 255, 255, .6), inset -2px -2px 0 rgba(0, 0, 0, .28), 0 5px 0 rgba(0, 0, 0, .55), 0 0 34px -6px var(--w-glow);
+}
+html body button.primary:active, html body .sh-buy button:active { transform: translateY(3px); box-shadow: inset 2px 2px 0 rgba(0, 0, 0, .3), inset -2px -2px 0 rgba(255, 255, 255, .2), 0 1px 0 rgba(0, 0, 0, .55); }
+html body button.danger { background: #b8323f; color: #fff; border: 2px solid var(--m-line); box-shadow: var(--m-bevel); }
+html body button.danger:hover { background: #d4414f; box-shadow: var(--m-bevel), 0 0 0 2px #ff8e98; }
+/* mods : plus de boutons verts partout, seule l'action principale ressort */
+html body .pmrow button, html body #page-content .search button:not(.primary) { background: var(--m-face); color: #f2f4fa; }
+html body .pmrow button:hover { background: color-mix(in oklab, var(--accent) 34%, var(--m-face)); color: #fff; }
+html body .pmrow button.primary, html body .pmrow button#mrInstall, html body .pmrow button[id*="nstall"] { background: var(--accent); color: var(--on); text-shadow: none; }
+
+/* ── champs : zone de texte Minecraft ───────────────────────────────── */
+html body input:not([type=checkbox]):not([type=radio]):not([type=range]), html body select, html body textarea {
+  border: 2px solid var(--m-line); background: #0b0c12; color: #eceef5; padding: 9px 12px; box-shadow: var(--m-bevel-in);
+}
+html body input:focus, html body select:focus, html body textarea:focus {
+  border-color: var(--m-line); background: #0b0c12; box-shadow: var(--m-bevel-in), 0 0 0 2px var(--accent);
+}
+
+/* ── panneaux & cartes : pierre sombre à bords nets ─────────────────── */
+html body :is(.glass, .panel, .card, .sx-inst, .pmrow, .sh-q, .sh-ctl, .oprow, .sh-fxrow, .srv-banner, .skinview, .skincol, .list) {
+  border: 2px solid var(--m-line); background: var(--m-panel); -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: inset 2px 2px 0 rgba(255, 255, 255, .07), inset -2px -2px 0 rgba(0, 0, 0, .38);
+}
+html body .sh-card { border: 2px solid color-mix(in srgb, var(--rc, #000) 55%, var(--m-line)); box-shadow: inset 2px 2px 0 rgba(255, 255, 255, .07), inset -2px -2px 0 rgba(0, 0, 0, .4); }
+html body .card:hover, html body .sx-inst:hover, html body .pmrow:hover, html body .sh-q:hover {
+  border-color: var(--m-line); box-shadow: inset 2px 2px 0 rgba(255, 255, 255, .1), inset -2px -2px 0 rgba(0, 0, 0, .38), 0 0 0 2px var(--accent);
+}
+html body .sx-inst.on { border-color: var(--m-line); box-shadow: inset 2px 2px 0 rgba(255, 255, 255, .1), inset -2px -2px 0 rgba(0, 0, 0, .38), 0 0 0 2px color-mix(in oklab, var(--accent) 80%, transparent); }
+html body .sx-tile { border: 2px solid var(--m-line); box-shadow: inset 2px 2px 0 rgba(255, 255, 255, .3), inset -2px -2px 0 rgba(0, 0, 0, .35); }
+html body .sx-acts button { width: 34px; height: 34px; padding: 0; }
+html body .toast { border: 2px solid var(--m-line); border-left: 6px solid var(--accent); background: #141620; backdrop-filter: none; box-shadow: var(--m-bevel); }
+html body .sh-tag, html body .sh-ribbon { border: 2px solid var(--m-line); box-shadow: none; }
+
+/* ── barre latérale : menu en accordéon ─────────────────────────────── */
+html body .side { background: #0d0f15; -webkit-backdrop-filter: none; backdrop-filter: none; border-right: 3px solid var(--m-line); box-shadow: inset -2px 0 0 rgba(255, 255, 255, .05); }
+html body .brand { font-size: 19px; text-shadow: var(--m-shadow-text); }
+html body .brand b { text-shadow: var(--m-shadow-text); }
+html body #nav { gap: 6px; }
+html body #nav .nav-group { display: flex; flex-direction: column; gap: 2px; }
+html body #nav .nav-group > label {
+  display: flex; align-items: center; justify-content: space-between; margin: 0; padding: 7px 10px; cursor: pointer; user-select: none;
+  border: 2px solid var(--m-line); background: #1a1d27; color: #c9cee0; font-size: 11px; font-weight: 800; letter-spacing: .14em; box-shadow: var(--m-bevel);
+}
+html body #nav .nav-group > label:hover { background: color-mix(in oklab, var(--accent) 22%, #1a1d27); color: #fff; }
+html body #nav .nav-group > label::after { content: "▾"; color: var(--accent); font-size: 12px; letter-spacing: 0; }
+html body #nav .nav-group.sxfold > label::after { content: "▸"; }
+html body #nav .nav-group.sxfold > button { display: none; }
+html body.sx-rail #nav .nav-group.sxfold > button { display: flex !important; }
+html body #nav button {
+  border: 2px solid transparent; background: transparent; box-shadow: none; padding: 5px 8px; text-shadow: none; color: #b9bfd0; font-weight: 600;
+}
+html body #nav button:hover { background: rgba(255, 255, 255, .06); border-color: transparent; color: #fff; transform: none; box-shadow: none; }
+html body #nav button.on {
+  color: #fff; border-color: var(--m-line); background: color-mix(in oklab, var(--accent) 20%, #1c1f29);
+  box-shadow: inset 4px 0 0 var(--accent), inset 0 2px 0 rgba(255, 255, 255, .08), inset 0 -2px 0 rgba(0, 0, 0, .35);
+}
+html body #nav button.on::before { display: none; }
+html body #nav button > i, html body #nav i.ic { width: 28px; height: 28px; border: 2px solid var(--m-line); background: #2b2e3a !important; box-shadow: var(--m-bevel); color: #dfe3f0; transform: none !important; }
+html body #nav button.on > i, html body #nav button.on i.ic { background: var(--accent) !important; color: var(--on); box-shadow: inset 2px 2px 0 rgba(255, 255, 255, .5), inset -2px -2px 0 rgba(0, 0, 0, .28); }
+html body .acct { border: 2px solid var(--m-line); background: #171923; box-shadow: var(--m-bevel); }
+html body .acct:hover { background: color-mix(in oklab, var(--accent) 14%, #171923); }
+html body .avatar { border: 2px solid var(--m-line); box-shadow: var(--m-bevel); }
+html body #sxCollapse { border: 2px solid var(--m-line); background: #171923; box-shadow: var(--m-bevel); }
+html body .sxt-chip { padding: 6px 10px; font-size: 12px; border: 2px solid var(--m-line); box-shadow: var(--m-bevel); }
+
+/* ── onglets : segments carrés ──────────────────────────────────────── */
+html body :is(.tabs, .srv-tabs, .sh-tabs) { border: 2px solid var(--m-line); background: var(--m-panel2); padding: 3px; gap: 3px; box-shadow: var(--m-bevel-in); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html body :is(.tabs, .srv-tabs, .sh-tabs) button { border: 2px solid transparent; background: transparent; box-shadow: none; text-shadow: none; color: #aab0c4; }
+html body :is(.tabs, .srv-tabs, .sh-tabs) button:hover { background: rgba(255, 255, 255, .07); color: #fff; box-shadow: none; }
+html body :is(.tabs, .srv-tabs, .sh-tabs) button.on {
+  color: var(--on); border-color: var(--m-line); background: var(--accent); font-weight: 800; text-shadow: none;
+  box-shadow: inset 2px 2px 0 rgba(255, 255, 255, .5), inset -2px -2px 0 rgba(0, 0, 0, .28);
+}
+
+/* ── en-têtes de page ───────────────────────────────────────────────── */
+html body .page > header:not(.sh-hero) { padding-bottom: 12px; margin-bottom: 14px; border-bottom: 2px solid rgba(255, 255, 255, .07); }
+html body .page > header h2 { text-shadow: 3px 3px 0 rgba(0, 0, 0, .55); }
+html body .page > header.sh-hero { border: 3px solid var(--m-line); box-shadow: inset 3px 3px 0 rgba(255, 255, 255, .1), inset -3px -3px 0 rgba(0, 0, 0, .4), 0 0 0 2px color-mix(in oklab, var(--accent) 30%, transparent); }
+html body .sh-bal { border: 2px solid var(--m-line); background: #0b0c12; box-shadow: var(--m-bevel-in); backdrop-filter: none; }
+html body .sh-sec h3 { text-shadow: 2px 2px 0 rgba(0, 0, 0, .55); }
+html body .sh-sec::after { height: 2px; }
+
+/* ── accueil : calme, un seul geste évident ─────────────────────────── */
+html body .stage { border: 3px solid var(--m-line); box-shadow: inset 2px 2px 0 rgba(255, 255, 255, .08), 0 0 0 2px rgba(255, 255, 255, .05); overflow: hidden; }
+html body .playbar { border-top: 3px solid var(--m-line); background: #0d0f15; backdrop-filter: none; box-shadow: inset 0 2px 0 rgba(255, 255, 255, .06); }
+html body .play {
+  border: 3px solid var(--m-line); text-shadow: 3px 3px 0 rgba(0, 0, 0, .25); min-height: 58px; animation: wFlow 7s linear infinite;
+  box-shadow: inset 3px 3px 0 rgba(255, 255, 255, .55), inset -3px -3px 0 rgba(0, 0, 0, .25), 0 6px 0 var(--m-line), 0 0 44px -8px var(--w-glow);
+}
+html body .play:hover { transform: translateY(-2px); box-shadow: inset 3px 3px 0 rgba(255, 255, 255, .65), inset -3px -3px 0 rgba(0, 0, 0, .25), 0 8px 0 var(--m-line), 0 0 56px -6px var(--w-glow); }
+html body .play:active { transform: translateY(4px); box-shadow: inset 3px 3px 0 rgba(0, 0, 0, .25), inset -3px -3px 0 rgba(255, 255, 255, .3), 0 2px 0 var(--m-line); }
+html body .progress { border: 2px solid var(--m-line); background: #0b0c12; box-shadow: var(--m-bevel-in); height: 14px; }
+html body .progress div { background: repeating-linear-gradient(90deg, var(--accent) 0 12px, color-mix(in oklab, var(--accent) 70%, #000) 12px 14px); box-shadow: none; }
+html body .sh-bar { border: 2px solid var(--m-line); background: #0b0c12; box-shadow: var(--m-bevel-in); height: 14px; }
+html body .sh-bar i { background: repeating-linear-gradient(90deg, var(--accent) 0 12px, color-mix(in oklab, var(--accent) 70%, #000) 12px 14px); box-shadow: none; }
+
+/* blocs repliables (accueil) : titre cliquable, contenu caché tant qu'on ne l'ouvre pas */
+html body .sxfoldhead {
+  display: flex; align-items: center; gap: 10px; margin: 14px 0 0; padding: 10px 12px; cursor: pointer; user-select: none;
+  border: 2px solid var(--m-line); background: var(--m-panel); box-shadow: var(--m-bevel); color: #dfe4f2;
+}
+html body .sxfoldhead:hover { background: color-mix(in oklab, var(--accent) 14%, var(--m-panel)); }
+html body .sxfoldhead::before { content: "▸"; color: var(--accent); font-size: 13px; width: 14px; text-align: center; transition: transform .15s; }
+html body .sxfoldhead.sxopen::before { transform: rotate(90deg); }
+html body .sxfoldhead::after { content: attr(data-count); margin-left: 2px; padding: 0 7px; min-width: 22px; text-align: center; background: var(--accent); color: var(--on); font-size: 12px; font-weight: 800; border: 2px solid var(--m-line); }
+html body .sxfoldhead:not([data-count])::after, html body .sxfoldhead[data-count=""]::after { display: none; }
+html body .sxfoldhead > button { margin-left: auto; }
+html body #sxShelf:not(.sxopen), html body #homeNews:not(.sxopen) { display: none; }
+html body #sxShelf.sxopen, html body #homeNews.sxopen { margin-top: 12px; }
+
+/* ── pages « aide » : explications cachées derrière « ? » ───────────── */
+html body #page-content:not(.sxhelp) :is(#pmDesc, #pmTip, #contentInst) { display: none; }
+html body #sxHelp { width: 36px; padding: 8px 0; font-weight: 800; }
+html body #page-content.sxhelp #sxHelp { background: var(--accent); color: var(--on); text-shadow: none; }
+
+@media (max-width: 720px) { html body .play { min-height: 54px; } }

@@ -1,0 +1,40 @@
+--- a/net/minecraft/core/HolderLookup.java
++++ b/net/minecraft/core/HolderLookup.java
+@@ -13,6 +_,10 @@
+ import net.minecraft.world.flag.FeatureElement;
+ import net.minecraft.world.flag.FeatureFlagSet;
+ 
++import net.neoforged.neoforge.common.extensions.HolderLookupRegistryLookupDelegateExtension;
++import net.neoforged.neoforge.common.extensions.HolderLookupRegistryLookupExtension;
++import net.neoforged.neoforge.common.extensions.IHolderLookupProviderExtension;
++
+ public interface HolderLookup<T> extends HolderGetter<T> {
+     Stream<Holder.Reference<T>> listElements();
+ 
+@@ -26,7 +_,7 @@
+         return this.listTags().map(HolderSet.Named::key);
+     }
+ 
+-    interface Provider extends HolderGetter.Provider {
++    interface Provider extends HolderGetter.Provider, IHolderLookupProviderExtension {
+         Stream<ResourceKey<? extends Registry<?>>> listRegistryKeys();
+ 
+         default Stream<HolderLookup.RegistryLookup<?>> listRegistries() {
+@@ -71,7 +_,7 @@
+         }
+     }
+ 
+-    interface RegistryLookup<T> extends HolderLookup<T> {
++    interface RegistryLookup<T> extends HolderLookup<T>, HolderLookupRegistryLookupExtension<T> {
+         ResourceKey<? extends Registry<? extends T>> key();
+ 
+         Lifecycle registryLifecycle();
+@@ -99,7 +_,7 @@
+             };
+         }
+ 
+-        interface Delegate<T> extends HolderLookup.RegistryLookup<T> {
++        interface Delegate<T> extends HolderLookup.RegistryLookup<T>, HolderLookupRegistryLookupDelegateExtension<T> {
+             HolderLookup.RegistryLookup<T> parent();
+ 
+             @Override

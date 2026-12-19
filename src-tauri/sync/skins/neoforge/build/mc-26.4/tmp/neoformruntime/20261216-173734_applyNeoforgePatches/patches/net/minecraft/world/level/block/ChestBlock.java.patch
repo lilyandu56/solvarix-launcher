@@ -1,0 +1,13 @@
+--- a/net/minecraft/world/level/block/ChestBlock.java
++++ b/net/minecraft/world/level/block/ChestBlock.java
+@@ -353,7 +_,9 @@
+ 
+     @Override
+     protected BlockState mirror(BlockState state, Mirror mirror) {
+-        return state.rotate(mirror.getRotation(state.getValue(FACING)));
++        // Neo: Fix MC-134110 Structure mirroring breaking apart double chests
++        BlockState rotated = state.rotate(mirror.getRotation(state.getValue(FACING)));
++        return mirror == Mirror.NONE ? rotated : rotated.setValue(TYPE, rotated.getValue(TYPE).getOpposite());
+     }
+ 
+     @Override

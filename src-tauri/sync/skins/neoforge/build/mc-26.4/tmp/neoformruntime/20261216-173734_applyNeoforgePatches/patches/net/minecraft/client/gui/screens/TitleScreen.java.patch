@@ -1,0 +1,56 @@
+--- a/net/minecraft/client/gui/screens/TitleScreen.java
++++ b/net/minecraft/client/gui/screens/TitleScreen.java
+@@ -126,6 +_,9 @@
+ 
+         int numberOfButtons = 3;
+         int currentButton = 0;
++        // Neo: account for mods button
++        numberOfButtons++;
++        this.addRenderableWidget(net.neoforged.neoforge.client.gui.widget.ModsButton.create(this)).setPosition(getHorizontalPosition(++currentButton, numberOfButtons, Button.DEFAULT_HEIGHT), topPos + spacing);
+         topPos += 24;
+         this.friends = this.addRenderableWidget(
+             CommonButtons.friends(
+@@ -136,17 +_,17 @@
+                 !this.minecraft.isDemo() && !this.minecraft.isOfflineDeveloperMode()
+             )
+         );
+-        this.friends.setPosition(this.getHorizontalPosition(++currentButton, 3, 20), topPos);
++        this.friends.setPosition(this.getHorizontalPosition(++currentButton, numberOfButtons, 20), topPos);
+         SpriteIconButton language = this.addRenderableWidget(
+             CommonButtons.language(
+                 20, var1x -> this.minecraft.gui.setScreen(new LanguageSelectScreen(this, this.minecraft.options, this.minecraft.getLanguageManager())), true
+             )
+         );
+-        language.setPosition(this.getHorizontalPosition(++currentButton, 3, 20), topPos);
++        language.setPosition(this.getHorizontalPosition(++currentButton, numberOfButtons, 20), topPos);
+         SpriteIconButton accessibility = this.addRenderableWidget(
+             CommonButtons.accessibility(20, var1x -> this.minecraft.gui.setScreen(new AccessibilityOptionsScreen(this, this.minecraft.options)), true)
+         );
+-        accessibility.setPosition(this.getHorizontalPosition(++currentButton, 3, 20), topPos);
++        accessibility.setPosition(this.getHorizontalPosition(++currentButton, numberOfButtons, 20), topPos);
+         Button.Builder var10001 = Button.builder(
+             Component.translatable("menu.options"), var1x -> this.minecraft.gui.setScreen(new OptionsScreen(this, this.minecraft.options))
+         );
+@@ -325,6 +_,7 @@
+         this.extractPanorama(graphics);
+         super.extractRenderState(graphics);
+         this.logoRenderer.extractRenderState(graphics, this.width, this.logoRenderer.keepLogoThroughFade() ? 1.0F : widgetFade);
++        net.neoforged.neoforge.client.ClientHooks.renderMainMenu(this, graphics, this.font, this.width, this.height, ARGB.as8BitChannel(widgetFade));
+         if (this.splash != null && !this.minecraft.options.hideSplashTexts().get()) {
+             this.splash.extractRenderState(graphics, this.width, this.font, widgetFade);
+         }
+@@ -338,7 +_,13 @@
+             versionString = versionString + I18n.get("menu.modded");
+         }
+ 
+-        graphics.text(this.font, versionString, 2, this.height - 10, ARGB.white(widgetFade));
++        int brandingColor = ARGB.white(widgetFade);
++        net.neoforged.neoforge.internal.BrandingControl.forEachLine(true, true, (index, text) ->
++                graphics.text(this.font, text, 2, this.height - (10 + index * (this.font.lineHeight + 1)), brandingColor)
++        );
++        net.neoforged.neoforge.internal.BrandingControl.forEachAboveCopyrightLine((index, text) ->
++                graphics.text(this.font, text, this.width - font.width(text), this.height - (10 + (index + 1) * (this.font.lineHeight + 1)), brandingColor)
++        );
+         if (this.realmsNotificationsEnabled() && widgetFade >= 1.0F) {
+             this.realmsNotificationsScreen.extractRenderState(graphics);
+         }

@@ -1,0 +1,63 @@
+--- a/net/minecraft/world/effect/MobEffect.java
++++ b/net/minecraft/world/effect/MobEffect.java
+@@ -36,7 +_,9 @@
+ import net.minecraft.world.flag.FeatureFlags;
+ import org.jspecify.annotations.Nullable;
+ 
+-public class MobEffect implements FeatureElement {
++import net.neoforged.neoforge.common.extensions.IMobEffectExtension;
++
++public class MobEffect implements FeatureElement, IMobEffectExtension {
+     public static final Codec<Holder<MobEffect>> CODEC = BuiltInRegistries.MOB_EFFECT.holderByNameCodec();
+     public static final StreamCodec<RegistryFriendlyByteBuf, Holder<MobEffect>> STREAM_CODEC = ByteBufCodecs.holderRegistry(Registries.MOB_EFFECT);
+     private static final int AMBIENT_ALPHA = Mth.floor(38.25F);
+@@ -66,6 +_,13 @@
+         this.particleFactory = ignored -> particleOptions;
+     }
+ 
++    /// Neo: constructor overload providing full control over the particle factory
++    protected MobEffect(MobEffectCategory category, int color, Function<MobEffectInstance, ParticleOptions> particleFactory) {
++        this.category = category;
++        this.color = color;
++        this.particleFactory = particleFactory;
++    }
++
+     public int getBlendInDurationTicks() {
+         return this.blendInDurationTicks;
+     }
+@@ -140,6 +_,17 @@
+         return this;
+     }
+ 
++    /// Neo: attribute template with custom level curve, for mob effects providing non-linear attribute modifiers.
++    ///
++    /// @param attribute The attribute of the modifier
++    /// @param id ID of the modifier
++    /// @param operation Operation of the modifier
++    /// @param curve A function mapping effect instance amplifier to modifier amount
++    public MobEffect addAttributeModifier(Holder<Attribute> attribute, Identifier id, AttributeModifier.Operation operation, it.unimi.dsi.fastutil.ints.Int2DoubleFunction curve) {
++        this.attributeModifiers.put(attribute, new MobEffect.AttributeTemplate(id, curve.apply(0), operation, curve));
++        return this;
++    }
++
+     public MobEffect setBlendDuration(int ticks) {
+         return this.setBlendDuration(ticks, ticks, ticks);
+     }
+@@ -197,8 +_,16 @@
+         return this.requiredFeatures;
+     }
+ 
+-    public record AttributeTemplate(Identifier id, double amount, AttributeModifier.Operation operation) {
++    /// @param curve Neo: a function computing the attribute modifier amount based on the effect amplifier
++    public record AttributeTemplate(Identifier id, double amount, AttributeModifier.Operation operation, it.unimi.dsi.fastutil.ints.@Nullable Int2DoubleFunction curve) {
++        public AttributeTemplate(Identifier id, double amount, AttributeModifier.Operation operation) {
++            this(id, amount, operation, null);
++        }
++
+         public AttributeModifier create(int amplifier) {
++            if (this.curve != null) { // Neo: Use the custom attribute value curve if one is present
++                return new AttributeModifier(this.id, this.curve.apply(amplifier), this.operation);
++            }
+             return new AttributeModifier(this.id, this.amount * (amplifier + 1), this.operation);
+         }
+     }

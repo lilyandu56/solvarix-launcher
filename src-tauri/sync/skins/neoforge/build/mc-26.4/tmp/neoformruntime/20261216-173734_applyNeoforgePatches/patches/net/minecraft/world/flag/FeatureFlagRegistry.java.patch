@@ -1,0 +1,49 @@
+--- a/net/minecraft/world/flag/FeatureFlagRegistry.java
++++ b/net/minecraft/world/flag/FeatureFlagRegistry.java
+@@ -14,7 +_,9 @@
+ import net.minecraft.resources.Identifier;
+ import org.slf4j.Logger;
+ 
+-public class FeatureFlagRegistry {
++import net.neoforged.neoforge.common.extensions.FeatureFlagRegistryExtension;
++
++public class FeatureFlagRegistry implements FeatureFlagRegistryExtension {
+     private static final Logger LOGGER = LogUtils.getLogger();
+     private final FeatureFlagUniverse universe;
+     private final Map<Identifier, FeatureFlag> names;
+@@ -75,6 +_,12 @@
+         }, set -> List.copyOf(this.toNames(set)));
+     }
+ 
++    /// Neo: {@return all feature flags}
++    @Override
++    public Map<Identifier, FeatureFlag> getAllFlags() {
++        return this.names;
++    }
++
+     public static class Builder {
+         private final FeatureFlagUniverse universe;
+         private int id;
+@@ -88,11 +_,20 @@
+             return this.create(Identifier.withDefaultNamespace(name));
+         }
+ 
++        /// @deprecated Neo: use [#create(Identifier, boolean)] instead
++        @Deprecated
+         public FeatureFlag create(Identifier name) {
+-            if (this.id >= 64) {
++            return this.create(name, false);
++        }
++
++        public FeatureFlag create(Identifier name, boolean modded) {
++            // Neo: disable ID limit
++            if (false && this.id >= 64) {
+                 throw new IllegalStateException("Too many feature flags");
+             } else {
+-                FeatureFlag result = new FeatureFlag(this.universe, this.id++);
++                // Neo: compute bit and mask index from unlimited ID
++                FeatureFlag result = new FeatureFlag(this.universe, this.id % FeatureFlagSet.MAX_CONTAINER_SIZE, this.id / FeatureFlagSet.MAX_CONTAINER_SIZE, modded);
++                this.id++;
+                 FeatureFlag previous = this.flags.put(name, result);
+                 if (previous != null) {
+                     throw new IllegalStateException("Duplicate feature flag " + name);

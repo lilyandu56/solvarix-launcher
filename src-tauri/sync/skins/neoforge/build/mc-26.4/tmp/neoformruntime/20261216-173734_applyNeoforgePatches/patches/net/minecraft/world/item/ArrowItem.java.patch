@@ -1,0 +1,13 @@
+--- a/net/minecraft/world/item/ArrowItem.java
++++ b/net/minecraft/world/item/ArrowItem.java
+@@ -9,7 +_,9 @@
+ import net.minecraft.world.level.Level;
+ import org.jspecify.annotations.Nullable;
+ 
+-public class ArrowItem extends Item implements ProjectileItem {
++import net.neoforged.neoforge.common.extensions.ArrowItemExtension;
++
++public class ArrowItem extends Item implements ProjectileItem, ArrowItemExtension {
+     public ArrowItem(Item.Properties properties) {
+         super(properties);
+     }

@@ -1,0 +1,7 @@
+﻿[
+  { "label": "26.1", "picker": "tinyfd", "gui": "v1", "mc": "26.1.2", "fabric_range": ">=26.1 <26.2", "neo": "26.1.2.130", "neo_range": "[26.1,26.2)" },
+  { "label": "26.2", "picker": "tinyfd", "gui": "v2", "mc": "26.2",   "fabric_range": ">=26.2 <26.3", "neo": "26.2.0.95",  "neo_range": "[26.2,26.3)" },
+  { "label": "26.3", "picker": "sdl",    "gui": "v2", "mc": "26.3",   "fabric_range": ">=26.3 <26.4", "neo": "26.3.0.118", "neo_range": "[26.3,26.4)" },
+  { "label": "26.4", "picker": "sdl",    "gui": "lite", "mc": "26.4",   "fabric_range": ">=26.4 <26.5", "neo": "26.4.0.34-beta",           "neo_range": "[26.4,26.5)" }
+]
+

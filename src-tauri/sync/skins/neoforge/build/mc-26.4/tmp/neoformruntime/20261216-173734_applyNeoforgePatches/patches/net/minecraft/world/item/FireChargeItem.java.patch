@@ -1,0 +1,22 @@
+--- a/net/minecraft/world/item/FireChargeItem.java
++++ b/net/minecraft/world/item/FireChargeItem.java
+@@ -31,7 +_,9 @@
+         BlockPos pos = context.getClickedPos();
+         BlockState blockState = level.getBlockState(pos);
+         boolean used = false;
+-        if (!CampfireBlock.canLight(blockState) && !CandleBlock.canLight(blockState) && !CandleCakeBlock.canLight(blockState)) {
++        // Neo: let the block control how it is modified by this item
++        BlockState modifiedState = blockState.getToolModifiedState(context, net.neoforged.neoforge.common.ItemAbilities.FIRESTARTER_LIGHT, false);
++        if (modifiedState == null) {
+             pos = pos.relative(context.getClickedFace());
+             if (BaseFireBlock.canBePlacedAt(level, pos, context.getHorizontalDirection())) {
+                 playSound(level, pos);
+@@ -41,7 +_,7 @@
+             }
+         } else {
+             playSound(level, pos);
+-            level.setBlockAndUpdate(pos, blockState.setValue(BlockStateProperties.LIT, true));
++            level.setBlockAndUpdate(pos, modifiedState);
+             level.gameEvent(context.getPlayer(), GameEvent.BLOCK_CHANGE, pos);
+             used = true;
+         }

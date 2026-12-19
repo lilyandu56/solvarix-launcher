@@ -1,0 +1,7 @@
+/* Décorations de saison : discrètes, par-dessus l'interface, sans jamais bloquer les clics. */
+#seasonFx { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 4; pointer-events: none; }
+.brand { position: relative; }
+.seasonSprite { position: absolute; left: 4px; top: -9px; width: 24px; height: 20px; image-rendering: pixelated; pointer-events: none; }
+.seasontag { margin: -14px 8px 14px; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent2); opacity: .85; }
+.sx-rail .seasontag, .sx-mobile .seasontag { display: none; }
+body.sx-eco #seasonFx { display: none; }

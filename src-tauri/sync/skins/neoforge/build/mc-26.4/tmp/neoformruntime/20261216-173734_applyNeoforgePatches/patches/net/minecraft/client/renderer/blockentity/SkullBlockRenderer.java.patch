@@ -1,0 +1,12 @@
+--- a/net/minecraft/client/renderer/blockentity/SkullBlockRenderer.java
++++ b/net/minecraft/client/renderer/blockentity/SkullBlockRenderer.java
+@@ -67,7 +_,8 @@
+                 case PIGLIN -> new PiglinHeadModel(modelSet.bakeLayer(ModelLayers.PIGLIN_HEAD));
+             };
+         } else {
+-            return null;
++            // Neo: Lookup model for modded skull types
++            return net.neoforged.neoforge.client.ClientHooks.getModdedSkullModel(modelSet, type);
+         }
+     }
+ 

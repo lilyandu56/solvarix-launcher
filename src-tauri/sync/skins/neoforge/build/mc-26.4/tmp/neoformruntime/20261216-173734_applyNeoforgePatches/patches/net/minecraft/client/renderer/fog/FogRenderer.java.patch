@@ -1,0 +1,32 @@
+--- a/net/minecraft/client/renderer/fog/FogRenderer.java
++++ b/net/minecraft/client/renderer/fog/FogRenderer.java
+@@ -151,7 +_,7 @@
+             fogBlue = Mth.lerp(brightenFactor, fogBlue, fogBlue * targetScale);
+         }
+ 
+-        dest.set(fogRed, fogGreen, fogBlue, 1.0F);
++        net.neoforged.neoforge.client.ClientHooks.getFogColor(camera, partialTicks, level, renderDistance, darkenWorldAmount, fogRed, fogGreen, fogBlue, dest);
+     }
+ 
+     public static boolean toggleFog() {
+@@ -168,9 +_,12 @@
+         FogData fog = new FogData();
+         this.computeFogColor(camera, partialTickTime, level, renderDistanceInChunks, darkenWorldAmount, fog.color);
+ 
++        // Neo: capture chosen fog environment for fog setup event
++        FogEnvironment chosenEnvironment = null;
+         for (FogEnvironment fogEnvironment : FOG_ENVIRONMENTS) {
+             if (fogEnvironment.isApplicable(fogType, entity)) {
+                 fogEnvironment.setupFog(fog, camera, level, renderDistanceInBlocks, deltaTracker);
++                chosenEnvironment = fogEnvironment;
+                 break;
+             }
+         }
+@@ -179,6 +_,7 @@
+         fog.renderDistanceStart = renderDistanceInBlocks - renderDistanceFogSpan;
+         fog.renderDistanceEnd = renderDistanceInBlocks;
+         fog.shouldCreateBossFog = shouldCreateBossFog;
++        net.neoforged.neoforge.client.ClientHooks.onSetupFog(chosenEnvironment, fogType, camera, partialTickTime, renderDistanceInChunks, fog);
+         return fog;
+     }
+ 

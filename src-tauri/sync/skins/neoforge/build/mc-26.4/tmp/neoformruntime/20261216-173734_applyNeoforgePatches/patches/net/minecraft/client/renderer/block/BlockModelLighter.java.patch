@@ -1,0 +1,14 @@
+--- a/net/minecraft/client/renderer/block/BlockModelLighter.java
++++ b/net/minecraft/client/renderer/block/BlockModelLighter.java
+@@ -15,8 +_,10 @@
+ import net.neoforged.api.distmarker.OnlyIn;
+ import org.joml.Vector3fc;
+ 
++import net.neoforged.neoforge.client.extensions.BlockModelLighterExtension;
++
+ @OnlyIn(Dist.CLIENT)
+-public class BlockModelLighter {
++public class BlockModelLighter implements BlockModelLighterExtension {
+     private static final int CACHE_SIZE = 100;
+     protected static final ThreadLocal<BlockModelLighter.Cache> CACHE = ThreadLocal.withInitial(BlockModelLighter.Cache::new);
+     public static final int CHECK_LIGHT = -1;

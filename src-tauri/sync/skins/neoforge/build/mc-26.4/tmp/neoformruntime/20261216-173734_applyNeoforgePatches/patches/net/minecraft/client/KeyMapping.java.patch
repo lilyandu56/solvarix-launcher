@@ -1,0 +1,206 @@
+--- a/net/minecraft/client/KeyMapping.java
++++ b/net/minecraft/client/KeyMapping.java
+@@ -18,10 +_,14 @@
+ import net.neoforged.api.distmarker.OnlyIn;
+ import org.jspecify.annotations.Nullable;
+ 
++import net.neoforged.neoforge.client.extensions.IKeyMappingExtension;
++
+ @OnlyIn(Dist.CLIENT)
+-public class KeyMapping implements Comparable<KeyMapping> {
+-    private static final Map<String, KeyMapping> ALL = new HashMap<>();
+-    private static final Map<InputConstants.Key, List<KeyMapping>> MAP = new HashMap<>();
++public class KeyMapping implements Comparable<KeyMapping>, IKeyMappingExtension {
++    // Neo: make key mapping instantiation thread-safe
++    private static final Map<String, KeyMapping> ALL = new java.util.concurrent.ConcurrentHashMap<>();
++    // Neo: replace key mapping storage for key modifier support
++    private static final net.neoforged.neoforge.client.settings.KeyMappingLookup MAP = new net.neoforged.neoforge.client.settings.KeyMappingLookup();
+     private final String name;
+     private final InputConstants.Key defaultKey;
+     private final KeyMapping.Category category;
+@@ -29,18 +_,31 @@
+     boolean isDown;
+     private int clickCount;
+     private final int order;
++    /// Neo: holds the default key modifier
++    private net.neoforged.neoforge.client.settings.KeyModifier keyModifierDefault = net.neoforged.neoforge.client.settings.KeyModifier.NONE;
++    /// Neo: holds the current key modifier
++    private net.neoforged.neoforge.client.settings.KeyModifier keyModifier = net.neoforged.neoforge.client.settings.KeyModifier.NONE;
++    /// Neo: holds the conflict context
++    private net.neoforged.neoforge.client.settings.IKeyConflictContext keyConflictContext = net.neoforged.neoforge.client.settings.KeyConflictContext.UNIVERSAL;
+ 
+     public static void click(InputConstants.Key key) {
+         forAllKeyMappings(key, keyMapping -> keyMapping.clickCount++);
+     }
+ 
+     public static void set(InputConstants.Key key, boolean state) {
+-        forAllKeyMappings(key, keyMapping -> keyMapping.setDown(state));
++        // Neo: forward whether the key is being released
++        forAllKeyMappings(key, keyMapping -> keyMapping.setDown(state), !state);
+     }
+ 
+     private static void forAllKeyMappings(InputConstants.Key key, Consumer<KeyMapping> operation) {
++        forAllKeyMappings(key, operation, false);
++    }
++
++    /// Neo: extracted from [#forAllKeyMappings(InputConstants.Key, Consumer)] to allow indicating whether the key is being released
++    private static void forAllKeyMappings(InputConstants.Key key, Consumer<KeyMapping> operation, boolean releasing) {
+         if (!key.equals(InputConstants.UNKNOWN)) {
+-            List<KeyMapping> keyMappings = MAP.get(key);
++            // Neo: use custom key mapping storage
++            List<KeyMapping> keyMappings = MAP.getAll(key, releasing);
+             if (keyMappings != null && !keyMappings.isEmpty()) {
+                 for (KeyMapping keyMapping : keyMappings) {
+                     operation.accept(keyMapping);
+@@ -107,8 +_,83 @@
+         this.registerMapping(this.key);
+     }
+ 
++    /// Neo: convenience constructor for creating KeyMappings with keyConflictContext set.
++    public KeyMapping(String name, net.neoforged.neoforge.client.settings.IKeyConflictContext keyConflictContext, InputConstants.Type inputType, int keyCode, KeyMapping.Category category) {
++        this(name, keyConflictContext, inputType.getOrCreate(keyCode), category);
++    }
++
++    /// Neo: convenience constructor for creating KeyMappings with keyConflictContext set.
++    public KeyMapping(String name, net.neoforged.neoforge.client.settings.IKeyConflictContext keyConflictContext, InputConstants.Key keyCode, KeyMapping.Category category) {
++        this(name, keyConflictContext, net.neoforged.neoforge.client.settings.KeyModifier.NONE, keyCode, category);
++    }
++
++    /// Neo: convenience constructor for creating KeyMappings with keyConflictContext and keyModifier set.
++    public KeyMapping(String name, net.neoforged.neoforge.client.settings.IKeyConflictContext keyConflictContext, net.neoforged.neoforge.client.settings.KeyModifier keyModifier, InputConstants.Type inputType, int keyCode, KeyMapping.Category category) {
++        this(name, keyConflictContext, keyModifier, inputType.getOrCreate(keyCode), category);
++    }
++
++    /// Neo: convenience constructor for creating KeyMappings with keyConflictContext and keyModifier set.
++    public KeyMapping(String name, net.neoforged.neoforge.client.settings.IKeyConflictContext keyConflictContext, net.neoforged.neoforge.client.settings.KeyModifier keyModifier, InputConstants.Key keyCode, KeyMapping.Category category) {
++        this.name = name;
++        this.key = keyCode;
++        this.defaultKey = keyCode;
++        this.category = category;
++        this.order = 0; // TODO 1.21.11: should we add additional constructor overloads to specify this?
++        this.keyConflictContext = keyConflictContext;
++        this.keyModifier = keyModifier;
++        this.keyModifierDefault = keyModifier;
++        if (this.keyModifier.matches(keyCode)) {
++            this.keyModifier = net.neoforged.neoforge.client.settings.KeyModifier.NONE;
++        }
++        ALL.put(name, this);
++        MAP.put(keyCode, this);
++    }
++
++    /// Neo: {@return the bound key}
++    @Override
++    public InputConstants.Key getKey() {
++        return key;
++    }
++
++    /// Neo: set the conflict context
++    @Override
++    public void setKeyConflictContext(net.neoforged.neoforge.client.settings.IKeyConflictContext keyConflictContext) {
++        this.keyConflictContext = keyConflictContext;
++    }
++
++    /// Neo: {@return the conflict context}
++    @Override
++    public net.neoforged.neoforge.client.settings.IKeyConflictContext getKeyConflictContext() {
++        return this.keyConflictContext;
++    }
++
++    /// Neo: {@return the default key modifier}
++    @Override
++    public net.neoforged.neoforge.client.settings.KeyModifier getDefaultKeyModifier() {
++        return this.keyModifierDefault;
++    }
++
++    /// Neo: {@return the bound key modifier}
++    @Override
++    public net.neoforged.neoforge.client.settings.KeyModifier getKeyModifier() {
++        return this.keyModifier;
++    }
++
++    /// Neo: set the key and modifier
++    @Override
++    public void setKeyModifierAndCode(net.neoforged.neoforge.client.settings.KeyModifier keyModifier, InputConstants.Key keyCode) {
++        this.key = keyCode;
++        if (keyModifier.matches(keyCode)) {
++            keyModifier = net.neoforged.neoforge.client.settings.KeyModifier.NONE;
++        }
++        MAP.remove(this);
++        this.keyModifier = keyModifier;
++        MAP.put(keyCode, this);
++    }
++
+     public boolean isDown() {
+-        return this.isDown;
++        // Neo: take conflict context and modifier into account
++        return this.isDown && this.isConflictContextAndModifierActive();
+     }
+ 
+     public KeyMapping.Category getCategory() {
+@@ -159,6 +_,21 @@
+     }
+ 
+     public boolean same(KeyMapping that) {
++        // Neo: compare conflict contexts and modifiers
++        if (this.getKeyConflictContext().conflicts(that.getKeyConflictContext()) || that.getKeyConflictContext().conflicts(this.getKeyConflictContext())) {
++            net.neoforged.neoforge.client.settings.KeyModifier keyModifier = this.getKeyModifier();
++            net.neoforged.neoforge.client.settings.KeyModifier otherKeyModifier = that.getKeyModifier();
++            if (keyModifier.matches(that.getKey()) || otherKeyModifier.matches(this.getKey())) {
++                return true;
++            } else if (this.getKey().equals(that.getKey())) {
++                // IN_GAME key contexts have a conflict when at least one modifier is NONE.
++                // For example: If you hold shift to crouch, you can still press E to open your inventory. This means that a Shift+E hotkey is in conflict with E.
++                // GUI and other key contexts do not have this limitation.
++                return keyModifier == otherKeyModifier ||
++                    (this.getKeyConflictContext().conflicts(net.neoforged.neoforge.client.settings.KeyConflictContext.IN_GAME) &&
++                    (keyModifier == net.neoforged.neoforge.client.settings.KeyModifier.NONE || otherKeyModifier == net.neoforged.neoforge.client.settings.KeyModifier.NONE));
++            }
++        }
+         return this.key.equals(that.key);
+     }
+ 
+@@ -179,15 +_,25 @@
+     }
+ 
+     public Component getTranslatedKeyMessage() {
++        // Neo: include modifier in key name
++        return this.getKeyModifier().getCombinedName(this.key, () -> {
+         return this.key.getDisplayName();
++        });
+     }
+ 
+     public boolean isDefault() {
++        // Neo: check key modifier
++        if (this.getKeyModifier() != this.getDefaultKeyModifier()) {
++            return false;
++        }
+         return this.key.equals(this.defaultKey);
+     }
+ 
+     public String saveString() {
++        // Neo: include modifier in save string
++        return this.getKeyModifier().getCombinedSaveString(() -> {
+         return this.key.getName();
++        });
+     }
+ 
+     public void setDown(boolean down) {
+@@ -195,7 +_,8 @@
+     }
+ 
+     private void registerMapping(InputConstants.Key key) {
+-        MAP.computeIfAbsent(key, k -> new ArrayList<>()).add(this);
++        // Neo: use custom key mapping storage
++        MAP.put(key, this);
+     }
+ 
+     public static @Nullable KeyMapping get(String name) {
+@@ -217,6 +_,8 @@
+             return register(Identifier.withDefaultNamespace(name));
+         }
+ 
++        /// @deprecated Neo: use [net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent#registerCategory(Category)] instead
++        @Deprecated
+         public static KeyMapping.Category register(Identifier id) {
+             KeyMapping.Category category = new KeyMapping.Category(id);
+             if (SORT_ORDER.contains(category)) {

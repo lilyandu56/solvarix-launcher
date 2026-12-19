@@ -1,0 +1,27 @@
+--- a/net/minecraft/client/server/IntegratedServer.java
++++ b/net/minecraft/client/server/IntegratedServer.java
+@@ -102,11 +_,13 @@
+     protected boolean initServer() {
+         LOGGER.info("Starting integrated minecraft server version {}", SharedConstants.getCurrentVersion().name());
+         this.setUsesAuthentication(true);
++        net.neoforged.neoforge.server.ServerLifecycleHooks.handleServerAboutToStart(this);
+         this.loadLevel();
+         GameProfile host = this.getSingleplayerProfile();
+         String levelName = this.getWorldData().getLevelName();
+         this.setMotd(host != null ? host.name() + " - " + levelName : levelName);
+         this.saveEverything(false, true, true);
++        net.neoforged.neoforge.server.ServerLifecycleHooks.handleServerStarting(this);
+         return true;
+     }
+ 
+@@ -403,6 +_,10 @@
+ 
+     @Override
+     public void halt(boolean wait) {
++        // Neo: guard against repeated halt calls
++        if (!this.isRunning()) {
++            return;
++        }
+         this.executeBlocking(() -> {
+             for (ServerPlayer player : List.copyOf(this.getPlayerList().getPlayers())) {
+                 if (!player.getUUID().equals(this.uuid)) {

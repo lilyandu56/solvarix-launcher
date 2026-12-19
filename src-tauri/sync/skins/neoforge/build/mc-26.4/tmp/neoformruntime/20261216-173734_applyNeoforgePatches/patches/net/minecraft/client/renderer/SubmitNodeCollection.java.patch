@@ -1,0 +1,53 @@
+--- a/net/minecraft/client/renderer/SubmitNodeCollection.java
++++ b/net/minecraft/client/renderer/SubmitNodeCollection.java
+@@ -50,8 +_,10 @@
+ import org.joml.Quaternionf;
+ import org.jspecify.annotations.Nullable;
+ 
++import net.neoforged.neoforge.client.extensions.SubmitNodeCollectionExtension;
++
+ @OnlyIn(Dist.CLIENT)
+-public class SubmitNodeCollection implements OrderedSubmitNodeCollector {
++public class SubmitNodeCollection implements OrderedSubmitNodeCollector, SubmitNodeCollectionExtension {
+     public final SimpleFeatureRenderPhase solid = new SimpleFeatureRenderPhase();
+     public final SimpleFeatureRenderPhase waterMask = new SimpleFeatureRenderPhase();
+     public final SimpleFeatureRenderPhase outline = new SimpleFeatureRenderPhase();
+@@ -288,7 +_,8 @@
+     @Override
+     public void submitMovingBlock(PoseStack poseStack, MovingBlockRenderState movingBlockRenderState, int outlineColor) {
+         BlockStateModel model = Minecraft.getInstance().getModelManager().getBlockStateModelSet().get(movingBlockRenderState.blockState);
+-        boolean isTranslucent = model.hasMaterialFlag(1);
++        // Neo: query level-aware material flag getter
++        boolean isTranslucent = model.hasMaterialFlag(movingBlockRenderState, movingBlockRenderState.blockPos, movingBlockRenderState.blockState, 1);
+         MovingBlockFeatureRenderer.Submit submit = new MovingBlockFeatureRenderer.Submit(
+             new Matrix4f(poseStack.last().pose()), movingBlockRenderState, 0, isTranslucent
+         );
+@@ -437,6 +_,28 @@
+             this.solid.submit(submit);
+         } else {
+             this.translucentGizmos.submit(submit);
++        }
++    }
++
++    /// Neo: submit the provided [BlockStateModelPart]s with full support for per-quad render types.
++    @Override
++    public void submitMultiLayerBlockModel(
++        PoseStack poseStack,
++        List<BlockStateModelPart> modelParts,
++        boolean translucent,
++        int[] tintLayers,
++        int lightCoords,
++        int overlayCoords,
++        int outlineColor
++    ) {
++        PoseStack.Pose pose = poseStack.last().copy();
++        var submit = new net.neoforged.neoforge.client.submit.ExtendedBlockModelFeatureRenderer.Submit(
++                pose, modelParts, translucent, tintLayers, lightCoords, overlayCoords, -1
++        );
++        if (translucent) {
++            this.translucentBlocksAndItems.submit(submit);
++        } else {
++            this.solid.submit(submit);
+         }
+     }
+ 

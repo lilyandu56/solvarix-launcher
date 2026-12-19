@@ -1,0 +1,88 @@
+--------------------------------------------------------------------------------
+
+Command-Line:
+ - C:\Program Files\Eclipse Adoptium\jdk-25.0.3.9-hotspot\bin\java.exe
+ - -Xmx4096m
+ - -cp
+ - C:\Users\Lilyan\.gradle\caches\modules-2\files-2.1\org.vineflower\vineflower\1.12.0\85570609a0a5941a7d2918b6260b209de810f66f\vineflower-1.12.0.jar;C:\Users\Lilyan\.gradle\caches\modules-2\files-2.1\net.neoforged\vineflower-plugins\0.1.8\81aff19376b83b576293825f3c83ff5584d2da7f\vineflower-plugins-0.1.8.jar
+ - org.jetbrains.java.decompiler.main.decompiler.ConsoleDecompiler
+ - --decompile-inner
+ - --remove-bridge
+ - --decompile-generics
+ - --ascii-strings
+ - --remove-synthetic
+ - --include-classpath
+ - --ignore-invalid-bytecode
+ - --bytecode-source-mapping
+ - --dump-code-lines
+ - --indent-string=    
+ - --log-level=WARN
+ - -cfg=./libraries.txt
+ - C:\Users\Lilyan\.gradle\caches\neoformruntime\intermediate_results\preProcessJar_76350283d7252bb6774ce7400c82fed6beb4e249_output.jar
+ - ./output.jar
+--------------------------------------------------------------------------------
+
+WARN:  Loading Minecraft-Dist manifest data from archive C:\Users\Lilyan\.gradle\caches\neoformruntime\intermediate_results\preProcessJar_76350283d7252bb6774ce7400c82fed6beb4e249_output.jar
+WARN:  Method accept (Ljava/lang/classfile/ClassBuilder;Ljava/lang/classfile/ClassElement;)V in class net/minecraft/util/monomorphizer/MonomorphicDelegateTemplate$DelegateClassTransform couldn't be decompiled.
+java.lang.IllegalStateException: Invalid switch case set: [[var2_1 instanceof var6_1, const(2)], [var2_1 instanceof var7_1], [var2_1 instanceof method], [null]] for selector of type Ljava/lang/classfile/ClassElement;
+	at org.jetbrains.java.decompiler.modules.decompiler.exps.SwitchHeadExprent.checkExprTypeBounds(SwitchHeadExprent.java:63)
+	at org.jetbrains.java.decompiler.modules.decompiler.vars.VarTypeProcessor.checkTypeExpr(VarTypeProcessor.java:156)
+	at org.jetbrains.java.decompiler.modules.decompiler.vars.VarTypeProcessor.checkTypeExprent(VarTypeProcessor.java:137)
+	at org.jetbrains.java.decompiler.modules.decompiler.vars.VarTypeProcessor.lambda$processVarTypes$2(VarTypeProcessor.java:125)
+	at org.jetbrains.java.decompiler.modules.decompiler.flow.DirectGraph.iterateExprents(DirectGraph.java:114)
+	at org.jetbrains.java.decompiler.modules.decompiler.vars.VarTypeProcessor.processVarTypes(VarTypeProcessor.java:125)
+	at org.jetbrains.java.decompiler.modules.decompiler.vars.VarTypeProcessor.calculateVarTypes(VarTypeProcessor.java:44)
+	at org.jetbrains.java.decompiler.modules.decompiler.vars.VarVersionsProcessor.setVarVersions(VarVersionsProcessor.java:68)
+	at org.jetbrains.java.decompiler.modules.decompiler.vars.VarProcessor.setVarVersions(VarProcessor.java:47)
+	at org.jetbrains.java.decompiler.main.rels.MethodProcessor.codeToJava(MethodProcessor.java:320)
+	at org.jetbrains.java.decompiler.main.rels.ClassWrapper.init(ClassWrapper.java:93)
+	at org.jetbrains.java.decompiler.main.ClassesProcessor.initWrappers(ClassesProcessor.java:579)
+	at org.jetbrains.java.decompiler.main.ClassesProcessor.initWrappers(ClassesProcessor.java:584)
+	at org.jetbrains.java.decompiler.main.ClassesProcessor.processClass(ClassesProcessor.java:466)
+	at org.jetbrains.java.decompiler.main.Fernflower.processClass(Fernflower.java:192)
+	at org.jetbrains.java.decompiler.struct.ContextUnit.lambda$save$2(ContextUnit.java:197)
+	at java.base/java.util.concurrent.ForkJoinTask$AdaptedInterruptibleRunnable.compute(ForkJoinTask.java:1737)
+	at java.base/java.util.concurrent.ForkJoinTask$InterruptibleTask.exec(ForkJoinTask.java:1662)
+	at java.base/java.util.concurrent.ForkJoinTask.doExec(ForkJoinTask.java:511)
+	at java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(ForkJoinPool.java:1450)
+	at java.base/java.util.concurrent.ForkJoinPool.runWorker(ForkJoinPool.java:2019)
+	at java.base/java.util.concurrent.ForkJoinWorkerThread.run(ForkJoinWorkerThread.java:187)
+WARN:  Method colorFromValue (Ljava/lang/Object;)I in class net/minecraft/client/renderer/debug/EnvironmentAttributeDebugRenderer couldn't be written.
+java.lang.RuntimeException: invalid constant type: Ljava/lang/Object; with value 4
+	at org.jetbrains.java.decompiler.modules.decompiler.exps.ConstExprent.toJava(ConstExprent.java:364)
+	at org.jetbrains.java.decompiler.modules.decompiler.exps.SwitchExprent.toJava(SwitchExprent.java:105)
+	at org.jetbrains.java.decompiler.modules.decompiler.ExprProcessor.getCastedExprent(ExprProcessor.java:1054)
+	at org.jetbrains.java.decompiler.modules.decompiler.exps.ExitExprent.toJava(ExitExprent.java:85)
+	at org.jetbrains.java.decompiler.modules.decompiler.ExprProcessor.listToJava(ExprProcessor.java:925)
+	at org.jetbrains.java.decompiler.modules.decompiler.stats.BasicBlockStatement.toJava(BasicBlockStatement.java:87)
+	at org.jetbrains.java.decompiler.modules.decompiler.ExprProcessor.jmpWrapper(ExprProcessor.java:860)
+	at org.jetbrains.java.decompiler.modules.decompiler.stats.SequenceStatement.toJava(SequenceStatement.java:107)
+	at org.jetbrains.java.decompiler.modules.decompiler.stats.RootStatement.toJava(RootStatement.java:36)
+	at org.jetbrains.java.decompiler.main.ClassWriter.writeMethod(ClassWriter.java:1351)
+	at org.jetbrains.java.decompiler.main.ClassWriter.writeClass(ClassWriter.java:492)
+	at org.jetbrains.java.decompiler.main.ClassesProcessor.writeClass(ClassesProcessor.java:521)
+	at org.jetbrains.java.decompiler.main.Fernflower.getClassContent(Fernflower.java:200)
+	at org.jetbrains.java.decompiler.struct.ContextUnit.lambda$save$3(ContextUnit.java:221)
+	at java.base/java.util.concurrent.ForkJoinTask$AdaptedInterruptibleRunnable.compute(ForkJoinTask.java:1737)
+	at java.base/java.util.concurrent.ForkJoinTask$InterruptibleTask.exec(ForkJoinTask.java:1662)
+	at java.base/java.util.concurrent.ForkJoinTask.doExec(ForkJoinTask.java:511)
+	at java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(ForkJoinPool.java:1450)
+	at java.base/java.util.concurrent.ForkJoinPool.runWorker(ForkJoinPool.java:2019)
+	at java.base/java.util.concurrent.ForkJoinWorkerThread.run(ForkJoinWorkerThread.java:187)
+WARN:  Method transformCodeElement (Ljava/lang/classfile/CodeBuilder;Ljava/lang/classfile/CodeElement;)V in class net/minecraft/util/monomorphizer/MonomorphicDelegateTemplate$DelegateClassTransform couldn't be written.
+java.lang.RuntimeException: invalid constant type: Ljava/lang/classfile/CodeElement; with value 4
+	at org.jetbrains.java.decompiler.modules.decompiler.exps.ConstExprent.toJava(ConstExprent.java:364)
+	at org.jetbrains.java.decompiler.modules.decompiler.stats.SwitchStatement.toJava(SwitchStatement.java:169)
+	at org.jetbrains.java.decompiler.modules.decompiler.stats.RootStatement.toJava(RootStatement.java:36)
+	at org.jetbrains.java.decompiler.main.ClassWriter.writeMethod(ClassWriter.java:1351)
+	at org.jetbrains.java.decompiler.main.ClassWriter.writeClass(ClassWriter.java:492)
+	at org.jetbrains.java.decompiler.main.ClassWriter.writeClass(ClassWriter.java:520)
+	at org.jetbrains.java.decompiler.main.ClassesProcessor.writeClass(ClassesProcessor.java:521)
+	at org.jetbrains.java.decompiler.main.Fernflower.getClassContent(Fernflower.java:200)
+	at org.jetbrains.java.decompiler.struct.ContextUnit.lambda$save$3(ContextUnit.java:221)
+	at java.base/java.util.concurrent.ForkJoinTask$AdaptedInterruptibleRunnable.compute(ForkJoinTask.java:1737)
+	at java.base/java.util.concurrent.ForkJoinTask$InterruptibleTask.exec(ForkJoinTask.java:1662)
+	at java.base/java.util.concurrent.ForkJoinTask.doExec(ForkJoinTask.java:511)
+	at java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(ForkJoinPool.java:1450)
+	at java.base/java.util.concurrent.ForkJoinPool.runWorker(ForkJoinPool.java:2019)
+	at java.base/java.util.concurrent.ForkJoinWorkerThread.run(ForkJoinWorkerThread.java:187)

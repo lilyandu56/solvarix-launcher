@@ -1,0 +1,20 @@
+--- a/net/minecraft/util/LightCoordsUtil.java
++++ b/net/minecraft/util/LightCoordsUtil.java
+@@ -98,13 +_,15 @@
+     }
+ 
+     public static int getLightCoords(LightCoordsUtil.BrightnessGetter brightnessGetter, BlockAndLightGetter level, BlockState state, BlockPos pos) {
+-        if (state.emissiveRendering()) {
++        // Neo: use level-sensitive emissivity check
++        if (state.isEmissiveRendering(level, pos)) {
+             return 15728880;
+         }
+ 
+         int packedBrightness = brightnessGetter.packedBrightness(level, pos);
+         int block = block(packedBrightness);
+-        int blockSelfEmission = state.getLightEmission();
++        // Neo: use level-sensitive light getter
++        int blockSelfEmission = state.getLightEmission(level, pos);
+         return block < blockSelfEmission ? withBlock(packedBrightness, blockSelfEmission) : packedBrightness;
+     }
+ 

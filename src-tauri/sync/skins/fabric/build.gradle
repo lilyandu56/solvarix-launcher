@@ -1,0 +1,26 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+version = project.version
+group = project.group
+// un dossier de sortie par version de Minecraft : on peut compiler toutes les versions sans se marcher dessus
+layout.buildDirectory = file("build/mc-${project.mc_label}")
+base { archivesName = "${project.archives_base_name}-fabric-${project.mc_label}" }
+loom { mods { "solvarixsync" { sourceSet sourceSets.main } } }
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+}
+processResources {
+	inputs.property "version", project.version
+	inputs.property "mc_range", project.mc_range
+	filesMatching("fabric.mod.json") { expand "version": project.version, "mc_range": project.mc_range }
+}
+tasks.withType(JavaCompile).configureEach { it.options.release = 25; it.options.encoding = "UTF-8" }
+// LE code est ecrit une seule fois : core (Java pur) + common-26 (code Minecraft, noms Mojang officiels). Le loader n'ajoute que son point d'entree.
+// gui = lite : version allegee pour une version de Minecraft dont le rendu n'est pas encore porte
+sourceSets { main {
+	if (project.gui == "lite") { java { srcDirs = ["../core", "../compat/gui-lite/java", "src/main/java"] }; resources { srcDirs = ["src/main/resources", "../compat/gui-lite/resources"] } }
+	else { java { srcDir "../core"; srcDir "../common-26/java"; srcDir "../compat/picker-${project.picker}/java"; srcDir "../compat/gui-${project.gui}/java" }; resources { srcDir "../common-26/resources" } }
+} }
+java { sourceCompatibility = JavaVersion.VERSION_25; targetCompatibility = JavaVersion.VERSION_25 }

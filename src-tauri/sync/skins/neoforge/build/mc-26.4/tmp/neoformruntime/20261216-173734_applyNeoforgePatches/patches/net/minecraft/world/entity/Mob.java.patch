@@ -1,0 +1,179 @@
+--- a/net/minecraft/world/entity/Mob.java
++++ b/net/minecraft/world/entity/Mob.java
+@@ -147,6 +_,13 @@
+     private Leashable.@Nullable LeashData leashData;
+     private BlockPos homePosition = BlockPos.ZERO;
+     private int homeRadius = -1;
++    /// Neo: holds the spawn reason of this mob
++    @Nullable
++    private EntitySpawnReason spawnType;
++    /// Neo: indicates whether the spawn of this mob was canceled in [net.neoforged.neoforge.event.entity.living.FinalizeSpawnEvent]
++    private boolean spawnCancelled = false;
++    /// Neo: Prevent immediate spawning from conversions to capture conversion results for events
++    protected boolean preventConversionSpawns = false;
+ 
+     protected Mob(EntityType<? extends Mob> type, Level level) {
+         super(type, level);
+@@ -266,7 +_,11 @@
+     }
+ 
+     public void setTarget(@Nullable LivingEntity target) {
+-        this.target = this.asValidTarget(target);
++        target = this.asValidTarget(target);
++        var event = net.neoforged.neoforge.common.CommonHooks.onLivingChangeTarget(this, target, net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent.LivingTargetType.MOB_TARGET);
++        if (!event.isCanceled()) {
++             this.target = event.getNewAboutToBeSetTarget();
++        }
+     }
+ 
+     @Override
+@@ -363,6 +_,14 @@
+             this.updateControlFlags();
+         }
+ 
++        // Neo: tick armor on animals
++        if (this.canUseSlot(EquipmentSlot.BODY)) {
++            ItemStack stack = this.getBodyArmorItem();
++            if (stack.has(DataComponents.EQUIPPABLE)) {
++                stack.onAnimalArmorTick(level(), this);
++            }
++        }
++
+         this.overrideLookControl = false;
+     }
+ 
+@@ -407,6 +_,9 @@
+         if (this.isNoAi()) {
+             output.putBoolean("NoAI", this.isNoAi());
+         }
++        if (this.spawnType != null) {
++            output.putString("neoforge:spawn_type", this.spawnType.name());
++        }
+     }
+ 
+     @Override
+@@ -425,6 +_,14 @@
+         this.lootTable = input.read("DeathLootTable", LootTable.KEY_CODEC);
+         this.lootTableSeed = input.getLongOr("DeathLootTableSeed", 0L);
+         this.setNoAi(input.getBooleanOr("NoAI", false));
++
++        input.getString("neoforge:spawn_type")
++                .ifPresent(spawnType -> {
++                    try {
++                        this.spawnType = EntitySpawnReason.valueOf(spawnType);
++                    } catch (Exception ignored) {
++                    }
++                });
+     }
+ 
+     @Override
+@@ -483,7 +_,7 @@
+             && this.canPickUpLoot()
+             && this.isAlive()
+             && !this.dead
+-            && serverLevel.getGameRules().get(GameRules.MOB_GRIEFING)) {
++            && net.neoforged.neoforge.event.EventHooks.canEntityGrief(serverLevel, this)) {
+             Vec3i pickupReach = this.getPickupReach();
+ 
+             for (ItemEntity entity : this.level()
+@@ -660,6 +_,8 @@
+     private double getApproximateAttributeWith(ItemStack itemStack, Holder<Attribute> attribute, EquipmentSlot slot) {
+         double baseValue = this.getAttributes().hasAttribute(attribute) ? this.getAttributeBaseValue(attribute) : 0.0;
+         ItemAttributeModifiers attributeModifiers = itemStack.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY);
++        // Neo: Respect gameplay modifiers
++        attributeModifiers = itemStack.getAttributeModifiers();
+         return attributeModifiers.compute(attribute, baseValue, slot);
+     }
+ 
+@@ -699,6 +_,9 @@
+ 
+     @Override
+     public void checkDespawn() {
++        if (net.neoforged.neoforge.event.EventHooks.checkMobDespawn(this)) {
++            return;
++        }
+         if (this.level().getDifficulty() == Difficulty.PEACEFUL && !this.getType().isAllowedInPeaceful()) {
+             this.discard();
+         } else {
+@@ -916,7 +_,8 @@
+             if (dropChance != 0.0F) {
+                 boolean preserve = this.dropChances.isPreserved(slot);
+                 if (source.getEntity() instanceof LivingEntity livingSource && this.level() instanceof ServerLevel serverLevel) {
+-                    dropChance = EnchantmentHelper.processEquipmentDropChance(serverLevel, livingSource, source, dropChance);
++                    // Neo: pass in slot context for GetEquipmentDropChanceEvent
++                    dropChance = EnchantmentHelper.processEquipmentDropChance(serverLevel, livingSource, source, dropChance, slot);
+                 }
+ 
+                 if (!itemStack.isEmpty()
+@@ -1098,6 +_,8 @@
+         }
+     }
+ 
++    /// Neo: Override-Only. External callers should call via [net.neoforged.neoforge.event.EventHooks#finalizeMobSpawn].
++    @org.jetbrains.annotations.ApiStatus.OverrideOnly
+     public @Nullable SpawnGroupData finalizeSpawn(
+         ServerLevelAccessor level, DifficultyInstance difficulty, EntitySpawnReason spawnReason, @Nullable SpawnGroupData groupData
+     ) {
+@@ -1110,6 +_,7 @@
+         }
+ 
+         this.setLeftHanded(random.nextFloat() < 0.05F);
++        this.spawnType = spawnReason;
+         return groupData;
+     }
+ 
+@@ -1258,6 +_,7 @@
+ 
+         params.type().convert(this, newMob, params);
+         afterConversion.finalizeConversion(newMob);
++        if (!this.preventConversionSpawns)
+         if (this.level() instanceof ServerLevel serverLevel) {
+             serverLevel.addFreshEntity(newMob);
+         }
+@@ -1423,7 +_,8 @@
+         if (this.getNavigation().canFloat()) {
+             super.jumpInLiquid(fluidTypes);
+         } else {
+-            this.addDeltaMovement(0.0, 0.3, 0.0);
++            // Neo: apply swim speed attribute to swimmable fluids
++            this.jumpInLiquid(fluidTypes, 0.0, 0.3, 0.0);
+         }
+     }
+ 
+@@ -1506,5 +_,36 @@
+ 
+     public void swing(InteractionHand hand, SwingAnimation animation) {
+         this.swing(hand, animation, false);
++    }
++
++    /// {@return the type of spawn that created this mob, if applicable}
++    /// If it could not be determined, this will return null.
++    ///
++    /// This is set via [Mob#finalizeSpawn], so you should not call this from within that method, instead using the parameter.
++    @Nullable
++    public final EntitySpawnReason getSpawnType() {
++        return this.spawnType;
++    }
++
++    /// This method exists so that spawns can be canceled from the [`FinalizeSpawnEvent`][net.neoforged.neoforge.event.entity.living.FinalizeSpawnEvent]
++    /// without needing to hook up an additional handler for the [`EntityJoinLevelEvent`][net.neoforged.neoforge.event.entity.EntityJoinLevelEvent].
++    ///
++    /// @return if this mob will be blocked from spawning during [Level#addFreshEntity(Entity)]
++    /// @apiNote Not public-facing API.
++    @org.jetbrains.annotations.ApiStatus.Internal
++    public final boolean isSpawnCancelled() {
++        return this.spawnCancelled;
++    }
++
++    /// Marks this mob as being disallowed to spawn during [Level#addFreshEntity(Entity)].
++    ///
++    /// @throws UnsupportedOperationException if this entity has already been [Entity#isAddedToLevel()] added to the level.
++    /// @apiNote Not public-facing API.
++    @org.jetbrains.annotations.ApiStatus.Internal
++    public final void setSpawnCancelled(boolean cancel) {
++        if (this.isAddedToLevel()) {
++            throw new UnsupportedOperationException("Late invocations of Mob#setSpawnCancelled are not permitted.");
++        }
++        this.spawnCancelled = cancel;
+     }
+ }

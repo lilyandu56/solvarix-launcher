@@ -1,0 +1,23 @@
+--- a/net/minecraft/core/HolderGetter.java
++++ b/net/minecraft/core/HolderGetter.java
+@@ -9,7 +_,10 @@
+ import net.minecraft.tags.TagKey;
+ import net.minecraft.util.RandomSource;
+ 
+-public interface HolderGetter<T> extends HolderOwner<T> {
++import net.neoforged.neoforge.common.extensions.HolderGetterExtension;
++import net.neoforged.neoforge.common.extensions.HolderGetterProviderExtension;
++
++public interface HolderGetter<T> extends HolderOwner<T>, HolderGetterExtension<T> {
+     Optional<Holder.Reference<T>> get(final ResourceKey<T> id);
+ 
+     default Holder.Reference<T> getOrThrow(ResourceKey<T> id) {
+@@ -30,7 +_,7 @@
+         return DataFixUtils.orElse(this.get(id), List.of());
+     }
+ 
+-    interface Provider {
++    interface Provider extends HolderGetterProviderExtension {
+         <T> Optional<? extends HolderGetter<T>> lookup(final ResourceKey<? extends Registry<? extends T>> key);
+ 
+         default <T> HolderGetter<T> lookupOrThrow(ResourceKey<? extends Registry<? extends T>> key) {

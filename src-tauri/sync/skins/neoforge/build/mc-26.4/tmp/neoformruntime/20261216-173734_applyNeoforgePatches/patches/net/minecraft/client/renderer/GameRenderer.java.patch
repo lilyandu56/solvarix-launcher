@@ -1,0 +1,58 @@
+--- a/net/minecraft/client/renderer/GameRenderer.java
++++ b/net/minecraft/client/renderer/GameRenderer.java
+@@ -163,17 +_,17 @@
+         this.guiRenderer = new GuiRenderer(
+             this.gameRenderState.guiRenderState,
+             this.featureRenderDispatcher,
+-            List.of(
+-                new GuiEntityRenderer(minecraft.getEntityRenderDispatcher()),
+-                new GuiSkinRenderer(),
+-                new GuiBookModelRenderer(),
+-                new GuiBannerResultRenderer(atlasManager),
+-                new GuiProfilerChartRenderer()
+-            )
++            net.neoforged.neoforge.client.ClientHooks.gatherPictureInPictureRenderers(List.of(
++                new net.neoforged.neoforge.client.gui.PictureInPictureRendererRegistration<>(net.minecraft.client.renderer.state.gui.pip.GuiEntityRenderState.class, () -> new GuiEntityRenderer(minecraft.getEntityRenderDispatcher())),
++                new net.neoforged.neoforge.client.gui.PictureInPictureRendererRegistration<>(net.minecraft.client.renderer.state.gui.pip.GuiSkinRenderState.class, GuiSkinRenderer::new),
++                new net.neoforged.neoforge.client.gui.PictureInPictureRendererRegistration<>(net.minecraft.client.renderer.state.gui.pip.GuiBookModelRenderState.class, GuiBookModelRenderer::new),
++                new net.neoforged.neoforge.client.gui.PictureInPictureRendererRegistration<>(net.minecraft.client.renderer.state.gui.pip.GuiBannerResultRenderState.class, () -> new GuiBannerResultRenderer(atlasManager)),
++                new net.neoforged.neoforge.client.gui.PictureInPictureRendererRegistration<>(net.minecraft.client.renderer.state.gui.pip.GuiProfilerChartRenderState.class, GuiProfilerChartRenderer::new)
++            ))
+         );
+         this.screenEffectRenderer = new ScreenEffectRenderer(this, atlasManager);
+         this.debugCrosshairRenderer = new DebugCrosshairRenderer();
+-        this.mainRenderTarget = new MainTarget(minecraft.getWindow().getWidth(), minecraft.getWindow().getHeight());
++        this.mainRenderTarget = net.neoforged.neoforge.client.ClientHooks.instantiateMainTarget(minecraft.getWindow().getWidth(), minecraft.getWindow().getHeight());
+         this.hud3DTarget = new TextureTarget("hud_3d_depth", minecraft.getWindow().getWidth(), minecraft.getWindow().getHeight(), null, GpuFormat.D32_FLOAT);
+     }
+ 
+@@ -234,6 +_,7 @@
+                 break;
+             case null:
+             default:
++                if (!net.neoforged.neoforge.client.ClientHooks.loadEntityShader(cameraEntity, this))
+                 this.clearSpectatedEntityPostEffect();
+         }
+     }
+@@ -346,6 +_,11 @@
+                 return;
+             }
+ 
++            // Neo: Prevent screen shake if the damage type is tagged as "neoforge:no_flinch"
++            if (cameraState.entityRenderState.preventFlinch) {
++                return;
++            }
++
+             hurt /= cameraState.entityRenderState.hurtDuration;
+             hurt = Mth.sin(hurt * hurt * hurt * hurt * (float) Math.PI);
+             float rr = cameraState.entityRenderState.hurtDir;
+@@ -667,6 +_,9 @@
+         profiler.popPush("level");
+         boolean consistentDepthRequired = !this.appliedPostEffects.isEmpty();
+         this.minecraft.levelRenderer.render(this.resourcePool, renderOutline, cameraState, fogBuffer, consistentDepthRequired);
++        profiler.popPush("neoforge_render_after_level");
++        LevelRenderer levelRenderer = this.minecraft.levelRenderer;
++        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.client.event.RenderLevelStageEvent.AfterLevel(levelRenderer, levelRenderer.levelRenderState, null, cameraState.viewRotationMatrix, levelRenderer.visibleSections()));
+         this.render3dHud(cameraState, playerState, optionsState, consistentDepthRequired);
+     }
+ 

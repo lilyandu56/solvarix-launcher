@@ -1,0 +1,13 @@
+--- a/net/minecraft/world/level/block/Rotation.java
++++ b/net/minecraft/world/level/block/Rotation.java
+@@ -13,7 +_,9 @@
+ import net.minecraft.util.StringRepresentable;
+ import net.minecraft.util.Util;
+ 
+-public enum Rotation implements StringRepresentable {
++import net.neoforged.neoforge.common.extensions.RotationExtension;
++
++public enum Rotation implements StringRepresentable, RotationExtension {
+     NONE(0, "none", OctahedralGroup.IDENTITY),
+     CLOCKWISE_90(1, "clockwise_90", OctahedralGroup.ROT_90_Y_NEG),
+     CLOCKWISE_180(2, "180", OctahedralGroup.ROT_180_FACE_XZ),

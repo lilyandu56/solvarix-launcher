@@ -1,0 +1,68 @@
+--- a/net/minecraft/client/Options.java
++++ b/net/minecraft/client/Options.java
+@@ -1150,7 +_,8 @@
+         this.incompatibleResourcePacks.clear();
+ 
+         for (Pack entry : packRepository.getSelectedPacks()) {
+-            if (!entry.isFixedPosition()) {
++            // Neo: exclude hidden packs from the pack list
++            if (!entry.isFixedPosition() && !entry.isHidden()) {
+                 this.resourcePacks.add(entry.getId());
+                 if (!entry.getCompatibility().isCompatible()) {
+                     this.incompatibleResourcePacks.add(entry.getId());
+@@ -1541,6 +_,8 @@
+     }
+ 
+     public Options(Minecraft minecraft, File workingDirectory) {
++        // Neo: configure the conflict context for vanilla keys
++        this.configureDefaultConflictContexts();
+         this.minecraft = minecraft;
+         this.optionsFile = new File(workingDirectory, "options.txt");
+         boolean largeDistances = Runtime.getRuntime().maxMemory() >= 1000000000L;
+@@ -1561,6 +_,7 @@
+             var1 -> this.setGraphicsPresetToCustom()
+         );
+         this.syncWrites = Util.getPlatform() == Util.OS.WINDOWS;
++        net.neoforged.neoforge.client.ClientHooks.onRegisterKeyMappings(this, KeyMapping.Category.SORT_ORDER);
+         this.load();
+     }
+ 
+@@ -1702,7 +_,12 @@
+             String newValue = access.process("key_" + keyMapping.getName(), currentValue);
+             if (!currentValue.equals(newValue)) {
+                 try {
+-                    keyMapping.setKey(InputConstants.getKey(newValue));
++                    if (newValue.indexOf(':') != -1) {
++                        String[] pts = newValue.split(":");
++                        keyMapping.setKeyModifierAndCode(net.neoforged.neoforge.client.settings.KeyModifier.valueFromString(pts[1]), InputConstants.getKey(pts[0]));
++                    } else {
++                        keyMapping.setKeyModifierAndCode(net.neoforged.neoforge.client.settings.KeyModifier.NONE, InputConstants.getKey(newValue));
++                    }
+                 } catch (IllegalArgumentException e) {
+                     LOGGER.warn("Invalid keyMapping {} = {}, unbinding", keyMapping.getName(), newValue, e);
+                     keyMapping.setKey(InputConstants.UNKNOWN);
+@@ -2001,6 +_,24 @@
+         }
+ 
+         repository.setSelected(selected);
++    }
++
++    /// Neo: configure the conflict context for vanilla keys
++    private void configureDefaultConflictContexts() {
++        var inGame = net.neoforged.neoforge.client.settings.KeyConflictContext.IN_GAME;
++        this.keyUp.setKeyConflictContext(inGame);
++        this.keyLeft.setKeyConflictContext(inGame);
++        this.keyDown.setKeyConflictContext(inGame);
++        this.keyRight.setKeyConflictContext(inGame);
++        this.keyJump.setKeyConflictContext(inGame);
++        this.keyShift.setKeyConflictContext(inGame);
++        this.keySprint.setKeyConflictContext(inGame);
++        this.keyAttack.setKeyConflictContext(inGame);
++        this.keyChat.setKeyConflictContext(inGame);
++        this.keyPlayerList.setKeyConflictContext(inGame);
++        this.keyCommand.setKeyConflictContext(inGame);
++        this.keyTogglePerspective.setKeyConflictContext(inGame);
++        this.keySmoothCamera.setKeyConflictContext(inGame);
+     }
+ 
+     public CameraType getCameraType() {

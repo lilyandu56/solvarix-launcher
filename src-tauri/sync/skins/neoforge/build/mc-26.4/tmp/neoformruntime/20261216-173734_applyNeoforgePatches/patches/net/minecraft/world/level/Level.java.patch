@@ -1,0 +1,243 @@
+--- a/net/minecraft/world/level/Level.java
++++ b/net/minecraft/world/level/Level.java
+@@ -88,7 +_,9 @@
+ import org.apache.commons.lang3.mutable.MutableBoolean;
+ import org.jspecify.annotations.Nullable;
+ 
+-public abstract class Level implements LevelAccessor, AutoCloseable {
++import net.neoforged.neoforge.common.extensions.ILevelExtension;
++
++public abstract class Level extends net.neoforged.neoforge.attachment.AttachmentHolder implements LevelAccessor, AutoCloseable, ILevelExtension {
+     public static final Codec<ResourceKey<Level>> RESOURCE_KEY_CODEC = ResourceKey.codec(Registries.DIMENSION);
+     public static final ResourceKey<Level> OVERWORLD = ResourceKey.create(Registries.DIMENSION, Identifier.withDefaultNamespace("overworld"));
+     public static final ResourceKey<Level> NETHER = ResourceKey.create(Registries.DIMENSION, Identifier.withDefaultNamespace("the_nether"));
+@@ -127,6 +_,18 @@
+     private final DamageSources damageSources;
+     private final PalettedContainerFactory palettedContainerFactory;
+     private long subTickCount;
++    /// Neo: holds the order in which neighbor updates should be triggered
++    private static final Direction[] NEIGHBOR_UPDATE_LIST = java.util.stream.Stream.concat(Direction.Plane.HORIZONTAL.stream(), Direction.Plane.VERTICAL.stream()).toArray(Direction[]::new);
++    /// Neo: indicates whether block snapshots are currently being rolled back
++    public boolean restoringBlockSnapshots = false;
++    /// Neo: indicates whether block snapshots are currently being captured
++    public boolean captureBlockSnapshots = false;
++    /// Neo: holds the captured block snapshots
++    public final ArrayList<net.neoforged.neoforge.common.util.BlockSnapshot> capturedBlockSnapshots = new ArrayList<>();
++    /// Neo: holds all BEs which were added and haven't had [BlockEntity#onLoad()] called yet
++    private final List<BlockEntity> freshBlockEntities = new ArrayList<>();
++    /// Neo: holds all BEs which were added during BE ticking and haven't had [BlockEntity#onLoad()] called yet
++    private final List<BlockEntity> pendingFreshBlockEntities = new ArrayList<>();
+ 
+     protected Level(
+         WritableLevelData levelData,
+@@ -213,11 +_,33 @@
+ 
+         LevelChunk chunk = this.getChunkAt(pos);
+         Block block = blockState.getBlock();
++
++        pos = pos.immutable(); // Neo - prevent mutable BlockPos leaks
++        net.neoforged.neoforge.common.util.BlockSnapshot blockSnapshot = null;
++        if (this.captureBlockSnapshots && !this.isClientSide) {
++            blockSnapshot = net.neoforged.neoforge.common.util.BlockSnapshot.create(this.dimension, this, pos, updateFlags);
++            this.capturedBlockSnapshots.add(blockSnapshot);
++        }
++
+         BlockState oldState = chunk.setBlockState(pos, blockState, updateFlags);
+         if (oldState == null) {
++            if (blockSnapshot != null) {
++                this.capturedBlockSnapshots.remove(blockSnapshot);
++            }
+             return false;
+         }
+ 
++        // Neo: Don't notify clients or update physics while capturing blockstates
++        if (blockSnapshot == null) {
++            this.markAndNotifyBlock(pos, chunk, oldState, blockState, updateFlags, updateLimit);
++        }
++
++        return true;
++    }
++
++    /// Neo: split off from [#setBlock(BlockPos, BlockState, int, int)] in order to directly send client and physic updates
++    public void markAndNotifyBlock(BlockPos pos, @Nullable LevelChunk chunk, BlockState oldState, BlockState blockState, int updateFlags, int updateLimit) {
++        Block block = blockState.getBlock();
+         BlockState newState = this.getBlockState(pos);
+         if (newState == blockState) {
+             if (oldState != newState) {
+@@ -245,9 +_,9 @@
+             }
+ 
+             this.updatePOIOnBlockStateChange(pos, oldState, newState);
++            // Neo: notify the block that its state changed
++            blockState.onBlockStateChange(this, pos, oldState);
+         }
+-
+-        return true;
+     }
+ 
+     public void updatePOIOnBlockStateChange(BlockPos pos, BlockState oldState, BlockState newState) {
+@@ -290,6 +_,7 @@
+     }
+ 
+     public void updateNeighborsAt(BlockPos pos, Block sourceBlock, @Nullable Orientation orientation) {
++        net.neoforged.neoforge.event.EventHooks.onNeighborNotify(this, pos, this.getBlockState(pos), java.util.EnumSet.allOf(Direction.class), false).isCanceled();
+     }
+ 
+     public void updateNeighborsAtExceptFromFacing(BlockPos pos, Block blockObject, Direction skipDirection, @Nullable Orientation orientation) {
+@@ -450,8 +_,33 @@
+         (this.tickingBlockEntities ? this.pendingBlockEntityTickers : this.blockEntityTickers).add(ticker);
+     }
+ 
++    /// Neo: capture the given newly added BEs to call [BlockEntity#onLoad()] on
++    public void addFreshBlockEntities(java.util.Collection<BlockEntity> beList) {
++        if (this.tickingBlockEntities) {
++            this.pendingFreshBlockEntities.addAll(beList);
++        } else {
++            this.freshBlockEntities.addAll(beList);
++        }
++    }
++
+     public void tickBlockEntities() {
++        // Neo: transfer new BEs added during the last tick while ticking BEs
++        if (!this.pendingFreshBlockEntities.isEmpty()) {
++            this.freshBlockEntities.addAll(this.pendingFreshBlockEntities);
++            this.pendingFreshBlockEntities.clear();
++        }
+         this.tickingBlockEntities = true;
++        // Neo: call onLoad() on newly added BEs
++        if (!this.freshBlockEntities.isEmpty()) {
++            this.freshBlockEntities.forEach(blockEntity -> {
++                // Only call onLoad() on BEs which have been fully added to the level, prevents crashes with BEs that
++                // were discarded due to incompatibility with the BlockState at their position
++                if (!blockEntity.isRemoved() && blockEntity.hasLevel()) {
++                    blockEntity.onLoad();
++                }
++            });
++            this.freshBlockEntities.clear();
++        }
+         if (!this.pendingBlockEntityTickers.isEmpty()) {
+             this.blockEntityTickers.addAll(this.pendingBlockEntityTickers);
+             this.pendingBlockEntityTickers.clear();
+@@ -474,12 +_,20 @@
+ 
+     public <T extends Entity> void guardEntityTick(Consumer<T> tick, T entity) {
+         try {
++            net.neoforged.neoforge.server.timings.TimeTracker.ENTITY_UPDATE.trackStart(entity);
+             tick.accept(entity);
+         } catch (Throwable t) {
+             CrashReport report = CrashReport.forThrowable(t, "Ticking entity");
+             CrashReportCategory category = report.addCategory("Entity being ticked");
+             entity.fillCrashReportCategory(category);
++            if (net.neoforged.neoforge.common.config.NeoForgeSyncedConfig.INSTANCE.removeErroringEntities.get()) {
++                com.mojang.logging.LogUtils.getLogger().error("{}", report.getFriendlyReport(net.minecraft.ReportType.CRASH));
++                entity.discard();
++                return;
++            }
+             throw new ReportedException(report);
++        } finally {
++            net.neoforged.neoforge.server.timings.TimeTracker.ENTITY_UPDATE.trackEnd(entity);
+         }
+     }
+ 
+@@ -623,6 +_,8 @@
+         if (this.isInValidBounds(pos)) {
+             this.getChunkAt(pos).removeBlockEntity(pos);
+         }
++        // Neo: Notify neighbors of changes
++        this.updateNeighbourForOutputSignal(pos, this.getBlockState(pos).getBlock());
+     }
+ 
+     public boolean isLoaded(BlockPos pos) {
+@@ -688,8 +_,9 @@
+             }
+         });
+ 
+-        for (EnderDragonPart dragonPart : this.dragonParts()) {
+-            if (dragonPart != except && dragonPart.parentMob != except && selector.test(dragonPart) && bb.intersects(dragonPart.getBoundingBox())) {
++        // Neo: widen generic to support non-dragon multipart entities
++        for (net.neoforged.neoforge.entity.PartEntity<?> dragonPart : this.dragonParts()) {
++            if (dragonPart != except && dragonPart.getParent() != except && selector.test(dragonPart) && bb.intersects(dragonPart.getBoundingBox())) {
+                 output.add(dragonPart);
+             }
+         }
+@@ -718,6 +_,7 @@
+                 }
+             }
+ 
++            if (false) // Neo: disable dragon-specific handling, part entities are handled below
+             if (e instanceof EnderDragon enderDragon) {
+                 for (EnderDragonPart subEntity : enderDragon.getSubEntities()) {
+                     T castSubPart = type.tryCast(subEntity);
+@@ -732,6 +_,16 @@
+ 
+             return Continuation.CONTINUE;
+         });
++        // Neo: handle part entities
++        for (net.neoforged.neoforge.entity.PartEntity<?> p : this.dragonParts()) {
++            T t = type.tryCast(p);
++            if (t != null && t.getBoundingBox().intersects(bb) && selector.test(t)) {
++                output.add(t);
++                if (output.size() >= maxResults) {
++                    break;
++                }
++            }
++        }
+     }
+ 
+     public <T extends Entity> boolean hasEntities(EntityTypeTest<Entity, T> type, AABB bb, Predicate<? super T> selector) {
+@@ -743,6 +_,7 @@
+                 return Continuation.ABORT;
+             }
+ 
++            if (false) // Neo: disable dragon-specific handling, part entities are handled below
+             if (e instanceof EnderDragon enderDragon) {
+                 for (EnderDragonPart subEntity : enderDragon.getSubEntities()) {
+                     T castSubPart = type.tryCast(subEntity);
+@@ -755,6 +_,14 @@
+ 
+             return Continuation.CONTINUE;
+         });
++        // Neo: handle part entities
++        for (net.neoforged.neoforge.entity.PartEntity<?> p : this.dragonParts()) {
++            T t = type.tryCast(p);
++            if (t != null && t.getBoundingBox().intersects(bb) && selector.test(t)) {
++                hasEntities.setTrue();
++                break;
++            }
++        }
+         return hasEntities.isTrue();
+     }
+ 
+@@ -776,7 +_,8 @@
+         return this.getPlayerByUUID(uuid);
+     }
+ 
+-    public abstract Collection<EnderDragonPart> dragonParts();
++    // Neo: widen generic to support non-dragon part entities
++    public abstract Collection<? extends net.neoforged.neoforge.entity.PartEntity<?>> dragonParts();
+ 
+     public void blockEntityChanged(BlockPos pos) {
+         if (this.hasChunkAt(pos)) {
+@@ -909,16 +_,19 @@
+     public abstract Scoreboard getScoreboard();
+ 
+     public void updateNeighbourForOutputSignal(BlockPos pos, Block changedBlock) {
+-        for (Direction direction : Direction.Plane.HORIZONTAL) {
++        // Neo: send update to vertical directions as well, after horizontal ones
++        for (Direction direction : NEIGHBOR_UPDATE_LIST) {
+             BlockPos relativePos = pos.relative(direction);
+             if (this.hasChunkAt(relativePos)) {
+                 BlockState state = this.getBlockState(relativePos);
+-                if (state.is(Blocks.COMPARATOR)) {
++                // Neo: allow any block to receive comparator input updates
++                if (state.handlesAnalogSignal(this, pos, direction.getOpposite(), false)) {
+                     this.neighborChanged(state, relativePos, changedBlock, null, false);
+                 } else if (state.isRedstoneConductor(this, relativePos)) {
+                     relativePos = relativePos.relative(direction);
+                     state = this.getBlockState(relativePos);
+-                    if (state.is(Blocks.COMPARATOR)) {
++                    // Neo: allow any block to receive comparator input updates
++                    if (state.handlesAnalogSignal(this, pos, direction.getOpposite(), true)) {
+                         this.neighborChanged(state, relativePos, changedBlock, null, false);
+                     }
+                 }

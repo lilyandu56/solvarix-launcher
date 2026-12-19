@@ -1,0 +1,22 @@
+--- a/net/minecraft/client/renderer/block/BlockStateModelSet.java
++++ b/net/minecraft/client/renderer/block/BlockStateModelSet.java
+@@ -7,8 +_,10 @@
+ import net.neoforged.api.distmarker.Dist;
+ import net.neoforged.api.distmarker.OnlyIn;
+ 
++import net.neoforged.neoforge.client.extensions.BlockStateModelSetExtension;
++
+ @OnlyIn(Dist.CLIENT)
+-public class BlockStateModelSet {
++public class BlockStateModelSet implements BlockStateModelSetExtension {
+     private final Map<BlockState, BlockStateModel> modelByState;
+     private final BlockStateModel missingModel;
+ 
+@@ -26,6 +_,6 @@
+     }
+ 
+     public Material.Baked getParticleMaterial(BlockState blockState) {
+-        return this.get(blockState).particleMaterial();
++        return this.getParticleMaterial(blockState, net.minecraft.client.renderer.block.BlockAndTintGetter.EMPTY, net.minecraft.core.BlockPos.ZERO);
+     }
+ }

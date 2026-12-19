@@ -1,0 +1,14 @@
+--- a/net/minecraft/client/resources/sounds/SoundInstance.java
++++ b/net/minecraft/client/resources/sounds/SoundInstance.java
+@@ -8,8 +_,10 @@
+ import net.neoforged.api.distmarker.Dist;
+ import net.neoforged.api.distmarker.OnlyIn;
+ 
++import net.neoforged.neoforge.client.extensions.SoundInstanceExtension;
++
+ @OnlyIn(Dist.CLIENT)
+-public interface SoundInstance {
++public interface SoundInstance extends SoundInstanceExtension {
+     Identifier getIdentifier();
+ 
+     boolean resolveAndSelectSound(SoundManager soundManager);

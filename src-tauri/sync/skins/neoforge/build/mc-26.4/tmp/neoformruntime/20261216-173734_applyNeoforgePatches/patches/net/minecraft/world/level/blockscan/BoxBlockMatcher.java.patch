@@ -1,0 +1,48 @@
+--- a/net/minecraft/world/level/blockscan/BoxBlockMatcher.java
++++ b/net/minecraft/world/level/blockscan/BoxBlockMatcher.java
+@@ -22,9 +_,17 @@
+         return this;
+     }
+ 
++    /// Neo: apply the given position-sensitive predicate
++    @Override
++    public BoxBlockMatcher filterPosition(java.util.function.BiPredicate<BlockState, BlockPos> predicate) {
++        super.filterPosition(predicate);
++        return this;
++    }
++
+     @Override
+     public boolean atLeastMatched(int n) {
+-        return BlockScanUtils.findBlocks(this.level, this.from, this.to, this.statePredicate, new BlockStateConsumer() {
++        // Neo: forward position-sensitive predicate
++        return BlockScanUtils.findBlocks(this.level, this.from, this.to, this.statePredicate, this.positionPredicate, new BlockStateConsumer() {
+             private int count = 0;
+ 
+             @Override
+@@ -35,13 +_,14 @@
+     }
+ 
+     @Override
+-    protected boolean anyMatched(Predicate<BlockState> statePredicate) {
+-        return BlockScanUtils.findBlocks(this.level, this.from, this.to, statePredicate, (var0, var1) -> Continuation.ABORT);
++    protected boolean anyMatched(Predicate<BlockState> statePredicate, java.util.function.BiPredicate<BlockState, BlockPos> positionPredicate) {
++        return BlockScanUtils.findBlocks(this.level, this.from, this.to, statePredicate, positionPredicate, (var0, var1) -> Continuation.ABORT);
+     }
+ 
+     @Override
+     public void forEach(BiConsumer<BlockPos, BlockState> consumer) {
+-        BlockScanUtils.findBlocks(this.level, this.from, this.to, this.statePredicate, (pos, state) -> {
++        // Neo: forward position-sensitive predicate
++        BlockScanUtils.findBlocks(this.level, this.from, this.to, this.statePredicate, this.positionPredicate, (pos, state) -> {
+             consumer.accept(pos, state);
+             return Continuation.CONTINUE;
+         });
+@@ -49,6 +_,7 @@
+ 
+     @Override
+     public boolean forEachUntil(BlockStateConsumer consumer) {
+-        return BlockScanUtils.findBlocks(this.level, this.from, this.to, this.statePredicate, consumer);
++        // Neo: forward position-sensitive predicate
++        return BlockScanUtils.findBlocks(this.level, this.from, this.to, this.statePredicate, this.positionPredicate, consumer);
+     }
+ }

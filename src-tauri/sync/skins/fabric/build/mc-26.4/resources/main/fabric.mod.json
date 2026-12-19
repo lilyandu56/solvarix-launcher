@@ -1,0 +1,13 @@
+{
+ "schemaVersion": 1,
+ "id": "solvarixsync",
+ "version": "1.0.0",
+ "name": "SolvarixSync",
+ "description": "Liaison SolvarixLauncher <-> Minecraft : synchronisation et vestiaire de skins dans le menu.",
+ "authors": ["SolvarixLauncher"],
+ "license": "MIT",
+ "environment": "client",
+ "entrypoints": { "client": ["com.solvarixmods.solvarixsync.SolvarixSyncClient"] },
+ "mixins": [ { "config": "solvarixsync.mixins.json", "environment": "client" } ],
+ "depends": { "fabricloader": ">=0.20.1", "minecraft": ">=26.4 <26.5", "java": ">=25" }
+}

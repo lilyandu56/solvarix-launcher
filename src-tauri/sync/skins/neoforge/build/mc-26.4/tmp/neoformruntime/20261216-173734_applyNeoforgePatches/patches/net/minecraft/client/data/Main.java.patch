@@ -1,0 +1,59 @@
+--- a/net/minecraft/client/data/Main.java
++++ b/net/minecraft/client/data/Main.java
+@@ -28,17 +_,52 @@
+         OptionSpec<Void> clientOption = parser.accepts("client", "Include client generators");
+         OptionSpec<Void> allOption = parser.accepts("all", "Include all generators");
+         OptionSpec<String> outputOption = parser.accepts("output", "Output folder").withRequiredArg().defaultsTo("generated");
++        // Neo: add support for --input like vanilla does in server datagen
++        OptionSpec<String> inputOption = parser.accepts("input", "Input folder").withRequiredArg();
++        // Neo: add argument for paths to existing resources to be made available via a ResourceManager
++        OptionSpec<String> existingOption = parser.accepts("existing", "Existing resource packs that generated resources can reference").withRequiredArg();
++        // Neo: add argument specifying to which mod(s) GatherDataEvent should be dispatched
++        OptionSpec<String> modOption = parser.accepts("mod", "A modid to dump").withRequiredArg().withValuesSeparatedBy(",");
++        // Neo: add argument indicating that the specified output directory should not be suffixed by mod IDs
++        OptionSpec<Void> flatOption = parser.accepts("flat", "Do not append the mod ID prefix to output directory when generating for multiple mods");
++        // Neo: add argument specifying the asset index to use for exposing vanilla resources
++        OptionSpec<String> assetIndexOption = parser.accepts("assetIndex").withRequiredArg();
++        // Neo: add argument specifying the asset directory to use for exposing vanilla resources
++        OptionSpec<java.io.File> assetsDirOption = parser.accepts("assetsDir").withRequiredArg().ofType(java.io.File.class);
++        // Neo: add support for --validate like vanilla does in server datagen
++        OptionSpec<Void> validateOption = parser.accepts("validate", "Validate inputs");
++        // Neo: add argument indicating that the uncached data generator should be used
++        OptionSpec<Void> uncachedOption = parser.accepts("uncached", "Disables cached data generation");
+         OptionSet optionSet = parser.parse(args);
+         if (!optionSet.has(helpOption) && optionSet.hasOptions()) {
+             Path output = Paths.get(outputOption.value(optionSet));
+             boolean allOptions = optionSet.has(allOption);
+             boolean client = allOptions || optionSet.has(clientOption);
+-            Bootstrap.bootStrap();
+-            ClientBootstrap.bootstrap();
+-            DataGenerator generator = new DataGenerator.Cached(output, SharedConstants.getCurrentVersion(), true);
++            // Neo: holds the input paths
++            var input = optionSet.valuesOf(inputOption).stream().map(Path::of).toList();
++            // Neo: holds the paths of existing resources to expose
++            var existingPacks = optionSet.valuesOf(existingOption).stream().map(Path::of).toList();
++            // Neo: holds the mod IDs to dispatch GatherDataEvent to
++            var mods = new java.util.HashSet<>(optionSet.valuesOf(modOption));
++            // Neo: indicates whether the specified output directory should not be suffixed by mod IDs
++            boolean flat = mods.isEmpty() || optionSet.has(flatOption);
++            // Neo: indicates whether validators should run
++            boolean validate = optionSet.has(validateOption);
++            // Neo: indicates whether the uncached data generator should be used
++            boolean uncached = optionSet.has(uncachedOption);
++            // Neo: holds the actual output path
++            Path outputPath = flat ? output : output.resolve("minecraft");
++            DataGenerator generator = uncached ? new DataGenerator.Uncached(outputPath) : new DataGenerator.Cached(outputPath, SharedConstants.getCurrentVersion(), true);
++            // Neo: only run vanilla generators if explicitly specified or no mods are declared
++            if (mods.contains("minecraft") || mods.isEmpty()) {
+             addClientProviders(generator, client);
+-            generator.run();
+             Util.shutdownExecutors();
++            }
++            // Neo: holds the asset directory to use for exposing vanilla resources
++            var assetsDir = optionSet.valueOf(assetsDirOption);
++            // Neo: holds the asset index to use for exposing vanilla resources
++            String assetIndex = optionSet.valueOf(assetIndexOption);
++            net.neoforged.neoforge.client.loading.ClientDatagenModLoader.beginClient(mods, output, input, existingPacks, validate, flat, uncached, generator, assetsDir, assetIndex);
+         } else {
+             parser.printHelpOn(System.out);
+         }

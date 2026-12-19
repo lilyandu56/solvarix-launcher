@@ -1,0 +1,12 @@
+--- a/net/minecraft/client/gui/components/toasts/ToastManager.java
++++ b/net/minecraft/client/gui/components/toasts/ToastManager.java
+@@ -144,6 +_,9 @@
+     }
+ 
+     public void addToast(Toast toast) {
++        if (net.neoforged.neoforge.client.ClientHooks.onToastAdd(toast)) {
++            return;
++        }
+         this.queued.add(toast);
+     }
+ 

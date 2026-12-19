@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Solvarix</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="pyskin.css">
+  <link rel="stylesheet" href="fixes.css">
+  <link rel="stylesheet" href="pymods.css">
+  <link rel="stylesheet" href="polish.css">
+  <link rel="stylesheet" href="pro.css">
+<link rel="stylesheet" href="square.css">
+<link rel="stylesheet" href="seasons.css">
+<link rel="stylesheet" href="trust.css">
+</head>
+<body>
+  <div class="bg"><span class="orb o1"></span><span class="orb o2"></span><span class="orb o3"></span></div>
+
+  <aside class="side">
+    <div class="brand"><img src="logo.png" alt=""><span>Solvarix<b>Launcher</b></span></div>
+    <div class="sidecap">MENU</div>
+    <div id="pyNav">
+      <button data-py="news"><i class="ic ic-news"></i><span>Actualités</span></button>
+      <button data-py="mc"><i class="ic ic-play"></i><span>Minecraft</span></button>
+      <button data-py="notes"><i class="ic ic-star"></i><span>Nouveautés</span></button>
+      <button data-py="settings"><i class="ic ic-gear"></i><span>Paramètres</span></button>
+    </div>
+    <nav id="nav" class="hidden">
+      <div class="nav-group" data-nav-group="home"><label>ACCUEIL</label>
+        <button data-page="home" class="on"><i>⌂</i><span>Jouer</span></button>
+        <button data-page="news"><i>✦</i><span>Actualités</span></button>
+      </div>
+      <div class="nav-group" data-nav-group="play"><label>JEU</label>
+        <button data-page="instances"><i>▣</i><span>Instances</span></button>
+        <button data-page="content"><i>⬢</i><span>Mods &amp; packs</span></button>
+        <button data-page="servers"><i>◎</i><span>Serveurs</span></button>
+        <button data-page="modpacks"><i>▦</i><span>Modpacks</span></button>
+        <button data-page="worlds"><i>▰</i><span>Mondes</span></button>
+        <button data-page="screenshots"><i>▧</i><span>Captures</span></button>
+        <button data-page="recommendations"><i>✧</i><span>Pour toi</span></button>
+        <button data-page="skins"><i>☺</i><span>Skins</span></button>
+      </div>
+      <div class="nav-group" data-nav-group="tools"><label>OUTILS</label>
+        <button data-page="stats"><i>▥</i><span>Statistiques</span></button>
+        <button data-page="boost"><i>⚡</i><span>Boost FPS</span></button>
+        <button data-page="share"><i>⇧</i><span>Partage</span></button>
+        <button data-page="notes"><i>☰</i><span>Notes de version</span></button>
+        <button data-page="console"><i>›_</i><span>Console</span></button>
+        <button data-page="doctor"><i>✚</i><span>Docteur</span></button>
+      </div>
+      <div class="nav-group" data-nav-group="settings">
+        <button data-page="settings"><i>⚙</i><span>Paramètres</span></button>
+      </div>
+    </nav>
+    <div class="grow"></div>
+    <div class="ver" id="ver"></div>
+    <button class="acct" id="acct" data-goto="settings">
+      <span class="avatar" id="avatar">?</span>
+      <span class="acct-txt"><b id="accName">…</b><small id="accSub"></small></span><span class="chev">▾</span>
+    </button>
+  </aside>
+
+  <main>
+    <div id="mchead" class="hidden"><h1>Minecraft : Java Edition</h1><div id="mctabs"></div></div>
+    <!-- ACCUEIL -->
+    <section id="page-home" class="page on">
+      <div class="stage">
+        <div class="hero" id="hero">
+          <div class="pano" id="pano"></div><div class="shots" id="shots"><i></i><i></i></div><div class="shade"></div>
+          <div class="mclogo"><img id="mcLogo" alt=""><img id="mcEdition" alt=""></div>
+          <div class="promo hidden" id="promo"><i class="bar"></i><span class="tag">ACTU</span><h3 id="promoT"></h3><p id="promoP"></p><button id="promoB" class="cta">En savoir plus</button></div>
+        </div>
+        <div class="playbar">
+          <select id="instSel" class="inst"></select>
+          <button id="playBtn" class="play">JOUER</button>
+          <button id="moreBtn" class="more" title="Gérer les instances">…</button>
+          <button id="miniplayerBtn" title="Mini-fenêtre flottante">▢</button>
+          <div class="playinfo"><b id="playWho"></b><span id="playInfo"></span></div>
+        </div>
+        <div class="progress" id="progWrap"><div id="prog"></div></div>
+        <div class="status" id="status"></div>
+      </div>
+      <div class="glass panel hidden" id="welcomeWizard">
+        <h3>Bienvenue sur Solvarix !</h3>
+        <p class="muted">Crée ta première instance pour commencer à jouer. Tu pourras choisir la version de Minecraft, le loader (Fabric, Forge…) et la mémoire allouée.</p>
+        <p class="muted small">Une « instance » est une installation de Minecraft prête à jouer. Si tu hésites, garde les réglages proposés, puis clique sur JOUER : le launcher télécharge tout seul ce qu'il faut.</p>
+        <button class="primary" id="welcomeNewInst">Créer ma première instance</button>
+      </div>
+      <h3 class="cap">Dernières actualités</h3>
+      <div class="cards row" id="homeNews"><p class="muted">Chargement des actualités…</p></div>
+    </section>
+    <!-- ACTUALITÉS -->
+    <section id="page-news" class="page">
+      <header><h2>Actualités</h2>
+        <div class="tools">
+          <select id="newsRange">
+            <option value="30">30 derniers jours</option><option value="90">3 derniers mois</option>
+            <option value="180">6 derniers mois</option><option value="365">1 an</option>
+            <option value="730">2 ans</option><option value="all">Tout</option>
+          </select>
+          <span class="muted" id="newsCount"></span>
+          <button id="newsRefresh">Actualiser</button>
+        </div>
+      </header>
+      <div class="cards grid" id="newsGrid"></div>
+    </section>
+
+    <!-- INSTANCES -->
+    <section id="page-instances" class="page">
+      <header><h2>Instances</h2>
+        <div class="tools">
+          <button class="primary" id="newInst">+ Nouvelle instance</button><button id="mcImport" title="Reprend les profils du Minecraft Launcher officiel">Importer depuis Minecraft Launcher</button>
+          <button id="addOfficial">Ajouter depuis .minecraft</button>
+        </div>
+      </header>
+      <div class="split">
+        <ul class="list glass" id="instList"></ul>
+        <div class="glass panel" id="instPanel">
+          <h3 id="instTitle"></h3>
+          <p class="muted" id="instMeta"></p>
+          <label>Mémoire allouée <b id="ramLbl"></b></label>
+          <input type="range" id="ram" min="1024" max="16384" step="256">
+          <label class="check"><input type="checkbox" id="ramAuto"> Adapter la mémoire à la RAM libre du PC à chaque lancement (le curseur sert de base)</label>
+          <label>Profil JVM</label>
+          <select id="preset">
+            <option value="">Profil JVM : Standard</option>
+            <option value="g1">Profil JVM : Performance (G1GC)</option>
+            <option value="low">Profil JVM : Faible mémoire</option>
+          </select>
+          <label>Arguments JVM supplémentaires (optionnel)</label>
+          <input id="jvm" placeholder="(optionnel)">
+          <label>Serveur à rejoindre au lancement (ex : mc.exemple.net:25565)</label>
+          <input id="server" placeholder="ex : mc.exemple.net:25565">
+          <label class="check"><input type="checkbox" id="auto"> Dernière version auto (suit les nouvelles releases)</label>
+          <div class="btns">
+            <button class="primary" id="saveInst">Enregistrer</button>
+            <button id="preinstall">Préinstaller</button>
+            <button id="verifyFiles">Réparer l'installation</button>
+            <button id="openGame">Dossier du jeu</button>
+            <button id="backup">Sauvegarder les mondes</button>
+            <button id="openBackups">Dossier des sauvegardes</button>
+            <button id="dupInst">Dupliquer</button>
+            <button class="danger" id="delInst">Supprimer</button>
+          </div>
+          <label>Mods de cette instance</label>
+          <ul class="files" id="instModsList"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- CONTENU -->
+    <section id="page-content" class="page">
+      <header><h2 id="pmTitle">Mods</h2>
+        <div class="tools">
+          <label for="contentInstance">Instance à gérer</label>
+          <select id="contentInstance"></select>
+          <div class="tabs" id="kindTabs">
+            <button data-kind="mod" class="on">Mods</button>
+            <button data-kind="resourcepack">Resource packs</button>
+            <button data-kind="shader">Shaders</button>
+          </div>
+        </div>
+      </header>
+      <div class="muted small" id="contentInst"></div>
+      <p class="muted small" id="pmDesc"></p>
+      <p class="muted tiny" id="pmTip"></p>
+      <div class="search"><input id="mrQuery" placeholder="Rechercher un mod, ou colle son URL (Modrinth / CurseForge) puis Entrée pour l'installer"><button class="primary" id="mrGo">Rechercher</button></div>
+      <div class="pmrow"><select id="mrSource"><option value="both">Sources : Modrinth + CurseForge</option><option value="mr">Modrinth uniquement</option></select></div>
+      <div class="pmrow">
+        <button id="mrDetail">Voir en détail (sélection ou URL)</button>
+        <button id="mrCompat">Vérifier la compatibilité des mods</button>
+        <button id="teamGo" title="Tous les mods publiés par Bartaci sur CurseForge">Mods de l'équipe</button>
+        <select id="mrSort">
+          <option value="pop_desc">Popularité : la plus haute d'abord</option>
+          <option value="pop_asc">Popularité : la plus basse d'abord</option>
+          <option value="upd_desc">Mis à jour : le plus récent d'abord</option>
+          <option value="upd_asc">Mis à jour : le plus ancien d'abord</option>
+          <option value="cre_desc">Date de création : récents d'abord</option>
+          <option value="cre_asc">Date de création : anciens d'abord</option>
+        </select>
+      </div>
+      <div class="results pmlist" id="mrResults"></div>
+      <div class="pmrow pmcount"><span class="muted small" id="mrCount"></span><button class="primary" id="mrInstallSel">⬇ Installer la sélection</button></div>
+      <button id="mrMore" class="more hidden">Plus de résultats</button>
+      <ul class="files pmlist" id="locList"></ul>
+      <div class="pmrow pminst">
+        <button id="locCount">Installés</button>
+        <button id="locToggle">Activer/Désactiver</button>
+        <button id="locDelete">Supprimer</button>
+        <button id="locAdd">Ajouter un .jar</button>
+        <button id="locUpdate">Tout mettre à jour</button>
+        <button id="locOpen">Dossier</button>
+        <input id="locFilter" placeholder="Filtrer par nom ou tag…">
+      </div>
+    </section>
+
+    <!-- SKINS -->
+    <section id="page-skins" class="page">
+      <header><h2>Skins</h2></header>
+      <div class="split">
+        <div class="glass panel skinview"><canvas id="skinCanvas" width="16" height="32" hidden></canvas><canvas id="skin3d" title="Glisse pour tourner · molette pour zoomer · double-clic pour recentrer"></canvas>
+          <div class="btns2 s3d"><button id="s3dFront">Face</button><button id="s3dBack">Dos</button><button id="s3dAuto" class="on">⟳ Rotation</button><button id="s3dLayers" class="on">Couches</button><button id="s3dCape" class="on">Cape</button><button id="s3dWings">Élytres</button></div>
+          <p class="muted" id="skinName"></p></div>
+        <div class="skincol">
+          <p class="cap">Ma bibliothèque de skins</p>
+          <div class="skins" id="skinGrid"></div>
+          <select id="skinVariant"><option value="classic">Modèle classique (Steve)</option><option value="slim">Modèle fin (Alex)</option></select>
+          <div class="btns2">
+            <button id="skinImport">Importer un skin (.png)</button>
+            <button id="skinApply">Appliquer à mon compte</button>
+            <button id="skinRemove">Retirer de la bibliothèque</button>
+          </div>
+          <p class="cap">Capes (celles que ton compte possède)</p>
+          <select id="capeSel"><option value="">Aucune cape</option></select>
+          <div class="capeprev"><canvas id="capePrevCv" width="50" height="80"></canvas></div>
+          <div class="btns2">
+            <button id="capeRefresh">Actualiser mes capes</button>
+            <button id="capeApply">Appliquer la cape</button>
+          </div>
+          <p class="cap">Mes capes perso</p>
+          <select id="ccSel"><option value="">Aucune cape perso</option></select>
+          <div class="btns2">
+            <button id="ccUse">Utiliser cette cape</button>
+            <button id="ccDel">Supprimer cette cape</button>
+          </div>
+          <p class="muted" id="ccLab"></p>
+          <div class="btns2">
+            <button id="capeImport">Importer ma cape (.png)</button>
+            <button id="capeCustomOff">Retirer ma cape perso</button>
+          </div>
+          <p class="muted" id="skinMsg"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- NOTES -->
+    <section id="page-notes" class="page">
+      <header><h2>Notes de version</h2></header>
+      <div class="split">
+        <ul class="list glass" id="notesList"></ul>
+        <article class="glass panel notes" id="noteBody"><p class="muted">Choisis une version.</p></article>
+      </div>
+    </section>
+
+    <!-- CONSOLE -->
+    <section id="page-console" class="page">
+      <header><h2>Console</h2>
+        <div class="tools">
+          <button id="logCopy">Copier</button>
+          <button id="logClear">Effacer</button>
+          <button class="danger" id="kill">Arrêter Minecraft</button>
+        </div>
+      </header>
+      <pre class="console glass" id="log"></pre>
+    </section>
+
+    <!-- PARAMÈTRES -->
+    <section id="page-settings" class="page">
+      <header><h2>Paramètres</h2></header>
+      <div class="cols">
+        <div class="glass panel">
+          <h3>Compte</h3>
+          <div class="accbig"><span class="avatar lg" id="avatar2">?</span><div><b id="accName2"></b><p class="muted" id="accSub2"></p></div></div>
+          <div class="btns">
+            <button class="ms" id="msLogin">Se connecter avec Microsoft</button>
+            <button id="msLogout">Se déconnecter</button>
+          </div>
+          <div id="msCode" class="mscode hidden">
+            <p>Ouvre <a href="#" id="msUrl"></a> et entre ce code :</p>
+            <div class="code" id="msUser"></div>
+            <div class="btns"><button id="msCopy">Copier le code</button><button id="msCancel">Annuler</button></div>
+          </div>
+          <label class="check"><input type="checkbox" id="offline"> Jouer hors-ligne (solo et serveurs en mode offline)</label>
+          <label>Pseudo hors-ligne</label>
+          <div class="search"><input id="offName" maxlength="16" placeholder="Player"><button id="offSave">Enregistrer</button></div>
+          <details><summary>Options avancées</summary>
+            <label>ID d'application Azure (approuvé par Mojang)</label>
+            <input id="clientId">
+          </details>
+        </div>
+        <div class="glass panel">
+          <h3>Launcher</h3>
+          <label>Thème de couleur</label>
+          <div class="themes" id="themes"></div>
+          <label class="check"><input type="checkbox" data-opt="seasons" data-def="1"> Décorations de saison (Noël, Halloween, Pâques…)</label>
+          <label class="check"><input type="checkbox" data-opt="keep_open"> Garder le Launcher ouvert durant l'exécution du jeu</label>
+          <label class="check"><input type="checkbox" data-opt="auto_backup" data-def="1"> Sauvegarder automatiquement les mondes avant de lancer le jeu (5 dernières copies)</label>
+          <label class="check"><input type="checkbox" data-opt="auto_update_mods" data-def="1"> Mettre à jour les mods automatiquement avant chaque lancement</label>
+          <label class="check"><input type="checkbox" data-opt="discord_rpc" data-def="1"> Afficher la partie en cours sur Discord (Rich Presence)</label>
+          <label class="check"><input type="checkbox" data-opt="keep_background"> Garder le launcher ouvert en arrière-plan (la croix réduit dans la zone de notification)</label>
+          <label class="check"><input type="checkbox" data-opt="shared" data-def="1"> Partager le dossier .minecraft avec les autres launchers</label>
+          <label class="check"><input type="checkbox" data-opt="show_old"> Afficher snapshots et anciennes versions</label>
+          <label>Limite de téléchargement (0 = illimité)<input type="number" id="dlLimit" min="0" step="128" style="width:120px"> Ko/s</label>
+          <h3>Partage de ressources</h3>
+          <p class="muted small">Prêter une partie de la RAM et du CPU à un futur service d’IA est facultatif. Rien n’est partagé et aucun calcul ni transfert réseau n’est lancé dans cette étape.</p>
+          <label class="check"><input type="checkbox" id="resourceShareEnabled"> Activer le partage de ressources (opt-in)</label>
+          <label for="resourcePreset">Préréglage</label>
+          <select id="resourcePreset">
+            <option value="">Choisir un préréglage</option>
+            <option value="discreet">Discret</option>
+            <option value="balanced">Équilibré</option>
+            <option value="generous">Généreux</option>
+          </select>
+          <label for="resourceRam">RAM prêtée <b id="resourceRamLabel"></b></label>
+          <input type="range" id="resourceRam" min="0" max="0" step="1" disabled>
+          <p class="muted small" id="resourceRamInfo"></p>
+          <label for="resourceCpu">CPU prêté <b id="resourceCpuLabel"></b></label>
+          <input type="range" id="resourceCpu" min="0" max="30" step="5" disabled>
+          <p class="muted small" id="resourceCpuInfo"></p>
+          <label class="check"><input type="checkbox" id="resourcePauseOnGame" checked disabled> Préparer la pause automatique au lancement d’un jeu ou à la fermeture du launcher</label>
+          <p class="muted small">La pause sera effective quand le worker de calcul sera ajouté.</p>
+          <label class="check"><input type="checkbox" disabled> Accélération GPU (indisponible)</label>
+          <p class="muted small">La détection automatique des cartes graphiques sera ajoutée avant toute activation.</p>
+          <p class="muted small" id="resourceShareStatus">Aucun calcul n’est en cours.</p>
+          <div class="btns"><button id="openRoot">Dossier Solvarix</button><button id="verifyAll">Vérifier toutes les instances</button></div>
+          <p class="muted small" id="paths"></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- fenêtre « nouvelle instance » -->
+  <div class="modal hidden" id="modal">
+    <div class="glass dialog">
+      <h3>Nouvelle instance</h3>
+      <label>Nom</label><input id="niName" value="Mon instance">
+      <label>Loader</label>
+      <select id="niLoader">
+        <option value="vanilla">Vanilla</option><option value="fabric">Fabric</option>
+        <option value="solvarix">Solvarix (BETA)</option><option value="quilt">Quilt</option><option value="forge">Forge</option>
+        <option value="neoforge">NeoForge</option><option value="legacyfabric">Legacy Fabric</option>
+        <option value="optifine">OptiFine</option>
+      </select>
+      <label>Version</label><select id="niVer"></select>
+      <label class="check"><input type="checkbox" id="niSnap"> Afficher snapshots et anciennes versions</label>
+      <label class="check"><input type="checkbox" id="niAuto"> Toujours la dernière version</label>
+      <label>RAM <b id="niRamLbl"></b></label><input type="range" id="niRam" min="1024" step="256">
+      <p class="muted small" id="niTip"></p>
+      <div class="btns end"><button id="niCancel">Annuler</button><button class="primary" id="niOk">Créer</button></div>
+    </div>
+  </div>
+
+  <div class="toasts" id="toasts"></div>
+  <script src="i18n-data.js"></script>
+  <script src="i18n.js"></script>
+  <script src="app.js"></script>
+  <script src="account.js"></script>
+  <script src="modules/pages.js"></script>
+  <script src="modules/bedrock.js"></script>
+  <script src="pyskin.js"></script>
+<script src="pyextra.js"></script>
+<script src="pyserv.js"></script>
+<script src="pymods.js"></script>
+<script src="skin3d.js"></script>
+<script src="capes.js"></script>
+<script src="palette.js"></script>
+<script src="mcimport.js"></script>
+<script src="modnotice.js"></script>
+<script src="autodoctor.js"></script>
+<script src="fixes.js"></script>
+<script src="pro.js"></script>
+<script src="rix.js"></script>
+<script src="shop.js"></script>
+<script src="accountsui.js"></script>
+<script src="advent.js"></script>
+  <script src="update.js"></script>
+  <script src="seasons.js"></script>
+<script src="trust.js"></script>
+<link rel="stylesheet" href="wow.css">
+<link rel="stylesheet" href="wow2.css">
+<link rel="stylesheet" href="wow3.css">
+<link rel="stylesheet" href="beginner.css">
+<script src="beginner.js"></script>
+<script src="mcpui.js"></script>
+<script src="wow.js"></script>
+</body>
+</html>

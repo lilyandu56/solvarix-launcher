@@ -1,0 +1,67 @@
+--- a/net/minecraft/world/level/storage/PrimaryLevelData.java
++++ b/net/minecraft/world/level/storage/PrimaryLevelData.java
+@@ -45,6 +_,8 @@
+     private boolean wasModded;
+     private final Set<String> removedFeatureFlags;
+     private final List<Integer> versionHistory;
++    /// Neo: indicates whether the experimental warning was previously acknowledged
++    private boolean confirmedExperimentalWarning = false;
+ 
+     private PrimaryLevelData(
+         @Nullable UUID singlePlayerUUID,
+@@ -104,11 +_,15 @@
+             levelVersion.levelDataVersion(),
+             input.get("initialized").asBoolean(true),
+             input.get("ServerBrands").asStream().flatMap(b -> b.asString().result().stream()).collect(Collectors.toCollection(LinkedHashSet::new)),
+-            input.get("removed_features").asStream().flatMap(b -> b.asString().result().stream()).collect(Collectors.toSet()),
++            // Neo: Append removed modded feature flags
++            updateRemovedFeatureFlags(input.get("removed_features").asStream().flatMap(b -> b.asString().result().stream()), input.get("enabled_features").asStream().flatMap(features -> features.asString().result().stream())).collect(Collectors.toSet()),
+             settings,
+             specialWorldProperty,
+             worldGenSettingsLifecycle,
+             input.get("version_history").orElseEmptyList().asList(d -> d.asInt(-1))
++        ).withConfirmedWarning(
++            // Neo: append experimental warning confirmation state
++            worldGenSettingsLifecycle != Lifecycle.stable() && input.get("confirmedExperimentalSettings").asBoolean(false)
+         );
+     }
+ 
+@@ -147,6 +_,10 @@
+         }
+ 
+         tag.store(WorldDataConfiguration.MAP_CODEC, this.settings.dataConfiguration());
++
++        // Neo: serialize the world's lifecycle and experimental warning confirmation
++        tag.putString("forgeLifecycle", net.neoforged.neoforge.common.CommonHooks.encodeLifecycle(this.settings.lifecycle()));
++        tag.putBoolean("confirmedExperimentalSettings", this.confirmedExperimentalWarning);
+     }
+ 
+     public static void writeLastPlayed(CompoundTag tag) {
+@@ -342,6 +_,27 @@
+     @Override
+     public LevelSettings getLevelSettings() {
+         return this.settings.copy();
++    }
++
++    /// Neo: {@return whether the experimental warning was previously acknowledged}
++    public boolean hasConfirmedExperimentalWarning() {
++        return this.confirmedExperimentalWarning;
++    }
++
++    /// Neo: set whether the experimental warning was previously acknowledged
++    public PrimaryLevelData withConfirmedWarning(boolean confirmedWarning) {
++        this.confirmedExperimentalWarning = confirmedWarning;
++        return this;
++    }
++
++    /// Neo: update removed flags with missing modded ones found in the provided enabled flags
++    private static java.util.stream.Stream<String> updateRemovedFeatureFlags(java.util.stream.Stream<String> removedFeatures, java.util.stream.Stream<String> enabledFeatures) {
++        var unknownFeatureFlags = new HashSet<net.minecraft.resources.Identifier>();
++        net.minecraft.world.flag.FeatureFlags.REGISTRY.fromNames(enabledFeatures.map(net.minecraft.resources.Identifier::parse).collect(Collectors.toSet()), unknownFeatureFlags::add);
++        var missingModdedFlags = unknownFeatureFlags.stream()
++                .filter(java.util.function.Predicate.not(name -> name.getNamespace().equals(net.minecraft.resources.Identifier.DEFAULT_NAMESPACE)))
++                .map(net.minecraft.resources.Identifier::toString);
++        return java.util.stream.Stream.concat(removedFeatures, missingModdedFlags).distinct();
+     }
+ 
+     @Deprecated

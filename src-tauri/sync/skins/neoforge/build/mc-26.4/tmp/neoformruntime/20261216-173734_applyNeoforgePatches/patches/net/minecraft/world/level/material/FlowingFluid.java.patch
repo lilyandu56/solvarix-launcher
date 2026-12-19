@@ -1,0 +1,40 @@
+--- a/net/minecraft/world/level/material/FlowingFluid.java
++++ b/net/minecraft/world/level/material/FlowingFluid.java
+@@ -178,7 +_,7 @@
+             BlockState blockState = level.getBlockState(relativePos);
+             FluidState fluidState = blockState.getFluidState();
+             if (fluidState.is(this) && canPassThroughWall(direction, level, pos, state, relativePos, blockState)) {
+-                if (fluidState.isSource()) {
++                if (fluidState.isSource() && net.neoforged.neoforge.event.EventHooks.canCreateFluidSource(this, level, relativePos, blockState)) {
+                     neighbourSources++;
+                 }
+ 
+@@ -186,7 +_,8 @@
+             }
+         }
+ 
+-        if (neighbourSources >= 2 && this.canConvertToSource(level)) {
++        // Neo: move source conversion check to event above
++        if (neighbourSources >= 2) {
+             BlockState belowState = level.getBlockState(mutablePos.setWithOffset(pos, Direction.DOWN));
+             FluidState belowFluid = belowState.getFluidState();
+             if (belowState.isSolid() || this.isSourceBlockOfThisType(belowFluid)) {
+@@ -274,6 +_,18 @@
+         return !fluidState.getValue(SOURCE) && fluidState.getAmount() == 8;
+     }
+ 
++    /// Neo: Returns whether the fluid can create a source.
++    ///
++    /// @param state the state of the fluid
++    /// @param level the level that can get the fluid
++    /// @param pos   the location of the fluid
++    /// @return `true` if the fluid can create a source, `false` otherwise
++    public boolean canConvertToSource(FluidState state, ServerLevel level, BlockPos pos) {
++        return this.canConvertToSource(level);
++    }
++
++    /// @deprecated Neo: Use [#canConvertToSource(FluidState, ServerLevel, BlockPos)] instead.
++    @Deprecated
+     protected abstract boolean canConvertToSource(ServerLevel level);
+ 
+     protected void spreadTo(LevelAccessor level, BlockPos pos, BlockState state, Direction direction, FluidState target) {

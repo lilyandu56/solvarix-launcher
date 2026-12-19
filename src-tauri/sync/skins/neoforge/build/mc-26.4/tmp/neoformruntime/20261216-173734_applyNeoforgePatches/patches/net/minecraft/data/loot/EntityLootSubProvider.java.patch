@@ -1,0 +1,22 @@
+--- a/net/minecraft/data/loot/EntityLootSubProvider.java
++++ b/net/minecraft/data/loot/EntityLootSubProvider.java
+@@ -133,12 +_,17 @@
+ 
+     public abstract void generate();
+ 
++    /// Neo: {@return the entity types for which this sub provider is expected to generate loot tables}
++    protected java.util.stream.Stream<Holder.Reference<EntityType<?>>> getKnownEntityTypes() {
++        return this.output.listContextElements(Registries.ENTITY_TYPE);
++    }
++
+     @Override
+     public void run() {
+         this.generate();
+         Set<ResourceKey<LootTable>> seen = new HashSet<>();
+-        this.output
+-            .listContextElements(Registries.ENTITY_TYPE)
++        // Neo: allow subclasses to control for which entity types loot tables are generated
++        this.getKnownEntityTypes()
+             .forEach(
+                 holder -> {
+                     EntityType<?> type = holder.value();

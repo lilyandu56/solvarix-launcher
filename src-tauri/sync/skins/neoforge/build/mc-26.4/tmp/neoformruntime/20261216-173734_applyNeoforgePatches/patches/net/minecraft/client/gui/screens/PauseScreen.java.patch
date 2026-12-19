@@ -1,0 +1,10 @@
+--- a/net/minecraft/client/gui/screens/PauseScreen.java
++++ b/net/minecraft/client/gui/screens/PauseScreen.java
+@@ -110,6 +_,7 @@
+         helper.addChild(this.openScreenButton(ADVANCEMENTS, () -> new AdvancementsScreen(this.minecraft.player.connection.getAdvancements(), this)));
+         helper.addChild(this.openScreenButton(STATS, () -> new StatsScreen(this, this.minecraft.player.getStats())));
+         LinearLayout iconButtonRow = LinearLayout.horizontal().spacing(4);
++        iconButtonRow.addChild(net.neoforged.neoforge.client.gui.widget.ModsButton.create(this));
+         this.friends = CommonButtons.friends(
+             20,
+             var1x -> OnlineOptionsScreen.confirmFriendsListEnabled(

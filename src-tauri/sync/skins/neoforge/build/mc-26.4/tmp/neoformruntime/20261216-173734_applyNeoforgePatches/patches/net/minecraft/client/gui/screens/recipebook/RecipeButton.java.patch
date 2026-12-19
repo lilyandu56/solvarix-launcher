@@ -1,0 +1,33 @@
+--- a/net/minecraft/client/gui/screens/recipebook/RecipeButton.java
++++ b/net/minecraft/client/gui/screens/recipebook/RecipeButton.java
+@@ -124,10 +_,18 @@
+         if (this.isHighlighted()) {
+             this.extractHighlight(graphics, SLOT_HIGHLIGHT_BACK_SPRITE);
+         }
++        // Neo: Make it easier for custom recipe button implementations to override target rendering
++        this.extractDisplayRenderState(graphics, this.hasMultipleRecipes() && this.allRecipesHaveSameResultDisplay);
++        if (shouldAnimate) {
++            graphics.pose().popMatrix();
++        }
++    }
+ 
++    /// Neo: Convenience method to allow custom recipe buttons an easier time when overriding display rendering
++    protected void extractDisplayRenderState(GuiGraphicsExtractor graphics, boolean displayMultiple) {
+         ItemStack currentItemStack = this.getDisplayStack();
+         int offset = 4;
+-        if (this.hasMultipleRecipes() && this.allRecipesHaveSameResultDisplay) {
++        if (displayMultiple) {
+             graphics.item(currentItemStack, this.getX() + offset + 1, this.getY() + offset + 1, 0);
+             offset--;
+         }
+@@ -135,10 +_,6 @@
+         graphics.fakeItem(currentItemStack, this.getX() + offset, this.getY() + offset);
+         if (this.isHighlighted()) {
+             this.extractHighlight(graphics, SLOT_HIGHLIGHT_FRONT_SPRITE);
+-        }
+-
+-        if (shouldAnimate) {
+-            graphics.pose().popMatrix();
+         }
+     }
+ 

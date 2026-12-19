@@ -1,0 +1,102 @@
+--- a/net/minecraft/world/entity/EntityType.java
++++ b/net/minecraft/world/entity/EntityType.java
+@@ -74,6 +_,8 @@
+     private final FeatureFlagSet requiredFeatures;
+     private final boolean allowedInPeaceful;
+     private final boolean trackDeltas;
++    /// Neo: indicates that an entity of this type has NBT data only OPs can set
++    private final boolean onlyOpCanSetNbt;
+ 
+     public static Identifier getKey(EntityType<?> type) {
+         return BuiltInRegistries.ENTITY_TYPE.getKey(type);
+@@ -97,6 +_,29 @@
+         boolean allowedInPeaceful,
+         boolean trackDeltas
+     ) {
++        this(factory, category, serialize, summon, fireImmune, canSpawnFarFromPlayer, immuneTo, dimensions, spawnDimensionsScale, clientTrackingRange, updateInterval, descriptionId, lootTable, requiredFeatures, allowedInPeaceful, trackDeltas, false);
++    }
++
++    public EntityType(
++        EntityType.EntityFactory<T> factory,
++        MobCategory category,
++        boolean serialize,
++        boolean summon,
++        boolean fireImmune,
++        boolean canSpawnFarFromPlayer,
++        TagKey<Block> immuneTo,
++        EntityDimensions dimensions,
++        float spawnDimensionsScale,
++        int clientTrackingRange,
++        int updateInterval,
++        String descriptionId,
++        Optional<ResourceKey<LootTable>> lootTable,
++        FeatureFlagSet requiredFeatures,
++        boolean allowedInPeaceful,
++        boolean trackDeltas,
++        boolean onlyOpCanSetNbt
++    ) {
++        this.onlyOpCanSetNbt = onlyOpCanSetNbt;
+         this.factory = factory;
+         this.category = category;
+         this.canSpawnFarFromPlayer = canSpawnFarFromPlayer;
+@@ -204,6 +_,13 @@
+             mob.yHeadRot = mob.getYRot();
+             mob.yBodyRot = mob.getYRot();
+             mob.finalizeSpawn(level, level.getCurrentDifficultyAt(mob.blockPosition()), spawnReason, null);
++            if (mob.isSpawnCancelled()) {
++                // Neo: Discard mob, spawn was cancelled
++                mob.discard();
++                // return null, mob was killed, context should be lost
++                // fixes llamas for wandering trader spawning if wandering trader was cancelled
++                return null;
++            }
+         }
+ 
+         if (postSpawnConfig != null) {
+@@ -450,9 +_,17 @@
+     }
+ 
+     public boolean onlyOpCanSetNbt() {
++        if (this.onlyOpCanSetNbt) {
++            return true;
++        }
+         return EntityTypes.OP_ONLY_CUSTOM_DATA.contains(this);
+     }
+ 
++    /// Neo: {@return the tags this entity type is in}
++    public Stream<TagKey<EntityType<?>>> getTags() {
++        return this.builtInRegistryHolder().tags();
++    }
++
+     public static class Builder<T extends Entity> {
+         private final EntityType.EntityFactory<T> factory;
+         private final MobCategory category;
+@@ -473,6 +_,7 @@
+         private final DependantName<EntityType<?>, String> descriptionId = id -> Util.makeDescriptionId("entity", id.identifier());
+         private boolean allowedInPeaceful = true;
+         private boolean trackDeltas = true;
++        private boolean onlyOpCanSetNbt = false;
+ 
+         private Builder(EntityType.EntityFactory<T> factory, MobCategory category) {
+             this.factory = factory;
+@@ -600,6 +_,12 @@
+             return this;
+         }
+ 
++        /// Neo: mark this entity type as having NBT data only OPs can set
++        public EntityType.Builder<T> setOnlyOpCanSetNbt(boolean onlyOpCanSetNbt) {
++            this.onlyOpCanSetNbt = onlyOpCanSetNbt;
++            return this;
++        }
++
+         public EntityType<T> build(ResourceKey<EntityType<?>> name) {
+             if (this.serialize) {
+                 Util.fetchChoiceType(References.ENTITY_TREE, name.identifier().toString());
+@@ -622,6 +_,7 @@
+                 this.requiredFeatures,
+                 this.allowedInPeaceful,
+                 this.trackDeltas
++                , this.onlyOpCanSetNbt
+             );
+         }
+     }

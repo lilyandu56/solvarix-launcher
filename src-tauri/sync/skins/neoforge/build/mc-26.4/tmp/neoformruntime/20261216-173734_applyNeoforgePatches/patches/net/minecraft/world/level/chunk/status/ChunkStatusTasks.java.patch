@@ -1,0 +1,20 @@
+--- a/net/minecraft/world/level/chunk/status/ChunkStatusTasks.java
++++ b/net/minecraft/world/level/chunk/status/ChunkStatusTasks.java
+@@ -223,11 +_,17 @@
+             }
+ 
+             levelChunk.setFullStatus(holder::getFullStatus);
++            try {
++                holder.currentlyLoading = levelChunk; // Neo: bypass the future chain when getChunk is called, this prevents deadlocks.
+             levelChunk.runPostLoad();
+             levelChunk.setLoaded(true);
+             levelChunk.registerAllBlockEntitiesAfterLevelLoad();
+             levelChunk.registerTickContainerInLevel(level);
+             levelChunk.setUnsavedListener(context.unsavedListener());
++                net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.level.ChunkEvent.Load(levelChunk, !(protoChunk instanceof ImposterProtoChunk)));
++            } finally {
++                holder.currentlyLoading = null; // Neo: Stop bypassing the future chain.
++            }
+             return levelChunk;
+         }, context.mainThreadExecutor());
+     }

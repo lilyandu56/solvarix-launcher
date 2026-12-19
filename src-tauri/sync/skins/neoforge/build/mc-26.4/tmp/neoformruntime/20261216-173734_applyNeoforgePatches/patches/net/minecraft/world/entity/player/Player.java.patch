@@ -1,0 +1,528 @@
+--- a/net/minecraft/world/entity/player/Player.java
++++ b/net/minecraft/world/entity/player/Player.java
+@@ -127,7 +_,11 @@
+ import net.minecraft.world.scores.PlayerTeam;
+ import org.jspecify.annotations.Nullable;
+ 
+-public abstract class Player extends Avatar implements ContainerUser {
++import net.neoforged.neoforge.common.extensions.IPlayerExtension;
++
++public abstract class Player extends Avatar implements ContainerUser, IPlayerExtension {
++    /// Neo: NBT key for data in [#getPersistentData()] which should be persisted across respawns
++    public static final String PERSISTED_NBT_TAG = "PlayerPersisted";
+     public static final int MAX_HEALTH = 20;
+     public static final int SLEEP_DURATION = 100;
+     public static final int WAKE_UP_DURATION = 10;
+@@ -177,6 +_,16 @@
+     protected final List<Identifier> postEffects = new ArrayList<>();
+     public @Nullable FishingHook fishing;
+     protected float hurtDir;
++    /// Neo: holds prefixes prepended to the player's display name
++    private final java.util.Collection<MutableComponent> prefixes = new java.util.LinkedList<>();
++    /// Neo: holds suffixes appended to the player's display name
++    private final java.util.Collection<MutableComponent> suffixes = new java.util.LinkedList<>();
++    /// Neo: holds the display name of this player without the prefixes and suffixes
++    @Nullable
++    private Component displayName = null;
++    /// Neo: holds the pose this player is forced into
++    @Nullable
++    private Pose forcedPose = null;
+ 
+     public Player(Level level, GameProfile gameProfile) {
+         super(EntityTypes.PLAYER, level);
+@@ -222,7 +_,8 @@
+             .add(Attributes.MINING_EFFICIENCY)
+             .add(Attributes.SWEEPING_DAMAGE_RATIO)
+             .add(Attributes.WAYPOINT_TRANSMIT_RANGE, 6.0E7)
+-            .add(Attributes.WAYPOINT_RECEIVE_RANGE, 6.0E7);
++            .add(Attributes.WAYPOINT_RECEIVE_RANGE, 6.0E7)
++            .add(net.neoforged.neoforge.common.NeoForgeMod.CREATIVE_FLIGHT);
+     }
+ 
+     @Override
+@@ -241,6 +_,7 @@
+ 
+     @Override
+     public void tick() {
++        net.neoforged.neoforge.event.EventHooks.firePlayerTickPre(this);
+         this.noPhysics = this.isSpectator();
+         if (this.isSpectator() || this.isPassenger()) {
+             this.setOnGround(false);
+@@ -258,7 +_,7 @@
+ 
+             if (!this.level().isClientSide()
+                 && this.getInBlockState().getBlock() instanceof AbstractBedBlock abstractBedBlock
+-                && !abstractBedBlock.getBedRule(this.level(), this.blockPosition()).canSleep(this.level())) {
++                && !net.neoforged.neoforge.event.EventHooks.canEntityContinueSleeping(this, !abstractBedBlock.getBedRule(this.level(), this.blockPosition()).canSleep(this.level()) ? BedSleepingProblem.OTHER_PROBLEM : null)) {
+                 this.stopSleepInBed(false, true);
+             }
+         } else if (this.sleepCounter > 0) {
+@@ -288,12 +_,14 @@
+             this.lastItemInMainHand = mainHandItemStack.copy();
+         }
+ 
+-        if (!this.isEyeInFluid(FluidTags.WATER) && this.isEquipped(Items.TURTLE_HELMET)) {
++        // Neo: take non-water drowning fluids into account
++        if (!this.isEyeInFluidMatching(this, (entity, type, _) -> !entity.canBreatheUnderFluid(type.value())) && this.isEquipped(Items.TURTLE_HELMET)) {
+             this.turtleHelmetTick();
+         }
+ 
+         this.cooldowns.tick();
+         this.updatePlayerPose();
++        net.neoforged.neoforge.event.EventHooks.firePlayerTickPost(this);
+     }
+ 
+     @Override
+@@ -353,6 +_,11 @@
+     }
+ 
+     protected void updatePlayerPose() {
++        // Neo: apply forced pose if set
++        if (this.forcedPose != null) {
++            this.setPose(this.forcedPose);
++            return;
++        }
+         if (this.canPlayerFitWithinBlocksAndEntitiesWhen(Pose.SWIMMING)) {
+             Pose desiredPose = this.getDesiredPose();
+             Pose actualPose;
+@@ -535,6 +_,9 @@
+ 
+     @Override
+     public void die(DamageSource source) {
++        if (net.neoforged.neoforge.common.CommonHooks.onLivingDeath(this, source)) {
++            return;
++        }
+         super.die(source);
+         this.reapplyPosition();
+         if (!this.isSpectator() && this.level() instanceof ServerLevel level) {
+@@ -590,7 +_,13 @@
+     public void handleCreativeModeItemDrop(ItemStack stack) {
+     }
+ 
++    /// @deprecated Neo: use [#getDestroySpeed(BlockState, BlockPos)] instead
++    @Deprecated
+     public float getDestroySpeed(BlockState state) {
++        return this.getDestroySpeed(state, null);
++    }
++
++    public float getDestroySpeed(BlockState state, @Nullable BlockPos pos) {
+         float speed = this.inventory.getSelectedItem().getDestroySpeed(state);
+         if (speed > 1.0F) {
+             speed += (float)this.getAttributeValue(Attributes.MINING_EFFICIENCY);
+@@ -607,7 +_,7 @@
+         }
+ 
+         speed *= (float)this.getAttributeValue(Attributes.BLOCK_BREAK_SPEED);
+-        if (this.isEyeInFluid(FluidTags.WATER)) {
++        if (this.isEyeInFluidMatching(this, (player, fluid, _) -> fluid.value().isReducedMiningSpeed(player))) {
+             speed *= (float)this.getAttribute(Attributes.SUBMERGED_MINING_SPEED).getValue();
+         }
+ 
+@@ -615,9 +_,12 @@
+             speed /= 5.0F;
+         }
+ 
++        speed = net.neoforged.neoforge.event.EventHooks.getBreakSpeed(this, state, speed, pos);
+         return speed;
+     }
+ 
++    /// @deprecated Neo: use [#hasCorrectToolForDrops(BlockState, Level, BlockPos)] instead
++    @Deprecated
+     public boolean hasCorrectToolForDrops(BlockState state) {
+         return !state.requiresCorrectToolForDrops() || this.inventory.getSelectedItem().isCorrectToolForDrops(state);
+     }
+@@ -694,6 +_,8 @@
+         }
+ 
+         this.removeEntitiesOnShoulder();
++        damage = Math.max(0.0F, source.type().scaling().getScalingFunction().scaleDamage(source, this, damage, this.level().getDifficulty()));
++        if (false) // Neo: scaling is handled by the damage type's scaling function
+         if (source.scalesWithDifficulty()) {
+             if (level.getDifficulty() == Difficulty.PEACEFUL) {
+                 damage = 0.0F;
+@@ -751,16 +_,31 @@
+     @Override
+     protected void actuallyHurt(ServerLevel level, DamageSource source, float dmg) {
+         if (!this.isInvulnerableTo(level, source)) {
+-            dmg = this.getDamageAfterArmorAbsorb(source, dmg);
+-            dmg = this.getDamageAfterMagicAbsorb(source, dmg);
+-            float originalDamage = dmg;
+-            dmg = Math.max(dmg - this.getAbsorptionAmount(), 0.0F);
+-            this.setAbsorptionAmount(this.getAbsorptionAmount() - (originalDamage - dmg));
+-            float absorbedDamage = originalDamage - dmg;
++            // Neo (ImplNote): Keep this in-sync with the equivalent patches in LivingEntity#actuallyHurt.
++            // Neo: Primary damage pipeline hooks. Compute the armor and enchantment reductions against the "original" damage, and then fire LivingDamageEvent.Pre
++            this.damageContainers.peek().setReduction(net.neoforged.neoforge.common.damagesource.DamageContainer.Reduction.ARMOR, this.damageContainers.peek().getNewDamage() - this.getDamageAfterArmorAbsorb(source, this.damageContainers.peek().getNewDamage()));
++            this.getDamageAfterMagicAbsorb(source, this.damageContainers.peek().getNewDamage());
++
++            // LivingDamageEvent.Pre is then able to mutate the container to change the reductions and change the "real" damage that will be inflicted.
++            float damage = net.neoforged.neoforge.common.CommonHooks.onLivingDamagePre(this, this.damageContainers.peek());
++            // Throw an exception if someone kills the entity during Pre. Vanilla is going to kill any entity which isDeadOrDying() when it bubbles back up to hurtServer, so it dying early is invalid.
++            com.google.common.base.Preconditions.checkArgument(!this.dead, "It is invalid to have killed an entity during LivingDamageEvent.Pre. Use LivingIncomingDamageEvent or LivingDamageEvent.Post instead.");
++
++            // Store a copy of the "true" inflicted damage so we can propagate it back to hurtServer.
++            this.damageContainers.peek().captureInflictedDamage();
++
++            // Next we attribute damage to absorption hearts. We record the amount blocked by absorption in the container for later calculations.
++            // Mods reduction functions may adjust the split of damage between absorption and health, so we need to first apply the reductions and then compute the amounts that go to each pool.
++            this.damageContainers.peek().setReduction(net.neoforged.neoforge.common.damagesource.DamageContainer.Reduction.ABSORPTION, Math.min(this.getAbsorptionAmount(), damage));
++            float absorbed = Math.min(damage, this.damageContainers.peek().getReduction(net.neoforged.neoforge.common.damagesource.DamageContainer.Reduction.ABSORPTION));
++            this.setAbsorptionAmount(Math.max(0, this.getAbsorptionAmount() - absorbed));
++            dmg = this.damageContainers.peek().getNewDamage();
++            float absorbedDamage = absorbed;
+             if (absorbedDamage > 0.0F && absorbedDamage < 3.4028235E37F) {
+                 this.awardStat(Stats.DAMAGE_ABSORBED, Math.round(absorbedDamage * 10.0F));
+             }
+ 
++            // Last thing here, inflict damage to the entity's health, based on how much damage is remaining after absorption has been processes.
+             if (dmg != 0.0F) {
+                 this.causeFoodExhaustion(source.getFoodExhaustion());
+                 this.getCombatTracker().recordDamage(source, dmg);
+@@ -771,6 +_,8 @@
+ 
+                 this.gameEvent(GameEvent.ENTITY_DAMAGE);
+             }
++
++            // Neo: Now we go back to hurtServer, where we'll update various metadata fields, process the side effects of damage (i.e. killing the entity), and firing LivingDamageEvent.Post
+         }
+     }
+ 
+@@ -831,6 +_,11 @@
+                 return InteractionResult.PASS;
+             }
+ 
++            InteractionResult cancelResult = net.neoforged.neoforge.common.CommonHooks.onInteractEntity(this, entity, hand, location);
++            if (cancelResult != null) {
++                return cancelResult;
++            }
++
+             ItemStack itemStackClone = itemStack.copy();
+             InteractionResult interact = entity.interact(this, hand, location);
+             if (interact.consumesAction()) {
+@@ -838,6 +_,10 @@
+                     itemStack.setCount(itemStackClone.getCount());
+                 }
+ 
++                if (!this.hasInfiniteMaterials() && itemStack.isEmpty()) {
++                    net.neoforged.neoforge.event.EventHooks.onPlayerDestroyItem(this, itemStackClone, hand);
++                }
++
+                 return interact;
+             } else {
+                 if (!itemStack.isEmpty() && entity instanceof LivingEntity livingEntity) {
+@@ -849,6 +_,7 @@
+                     if (interactionResult.consumesAction()) {
+                         this.level().gameEvent(GameEvent.ENTITY_INTERACT, entity.position(), GameEvent.Context.of(this));
+                         if (itemStack.isEmpty() && !this.hasInfiniteMaterials()) {
++                            net.neoforged.neoforge.event.EventHooks.onPlayerDestroyItem(this, itemStackClone, hand);
+                             this.setItemInHand(hand, ItemStack.EMPTY);
+                         }
+ 
+@@ -950,6 +_,9 @@
+     }
+ 
+     public void attack(Entity entity) {
++        if (!net.neoforged.neoforge.common.CommonHooks.onPlayerAttackTarget(this, entity)) {
++            return;
++        }
+         if (!this.cannotAttack(entity)) {
+             float baseDamage = this.isAutoSpinAttack() ? this.autoSpinAttackDmg : (float)this.getAttributeValue(Attributes.ATTACK_DAMAGE);
+             ItemStack attackingItemStack = this.getWeaponItem();
+@@ -957,7 +_,6 @@
+             float attackStrengthScale = this.getAttackStrengthScale(0.5F);
+             float magicBoost = attackStrengthScale * (this.getEnchantedDamage(entity, baseDamage, damageSource) - baseDamage);
+             baseDamage *= this.baseDamageScaleFactor();
+-            this.onAttack();
+             if (!this.deflectProjectile(entity)) {
+                 if (baseDamage > 0.0F || magicBoost > 0.0F) {
+                     boolean fullStrengthAttack = attackStrengthScale > 0.9F;
+@@ -971,12 +_,22 @@
+ 
+                     baseDamage += attackingItemStack.getItem().getAttackDamageBonus(entity, baseDamage, damageSource);
+                     boolean criticalAttack = fullStrengthAttack && this.canCriticalAttack(entity);
++                    // Neo: Fire the critical hit event and override the critical hit status and damage multiplier based on the event.
++                    // The boolean local above (flag2) is the vanilla critical hit result.
++                    var critEvent = net.neoforged.neoforge.common.CommonHooks.fireCriticalHit(this, entity, criticalAttack, criticalAttack ? 1.5F : 1.0F);
++                    criticalAttack = critEvent.isCriticalHit();
+                     if (criticalAttack) {
+-                        baseDamage *= 1.5F;
++                        baseDamage *= critEvent.getDamageMultiplier();
+                     }
+ 
+                     float totalDamage = baseDamage + magicBoost;
+-                    boolean sweepAttack = this.isSweepAttack(fullStrengthAttack, criticalAttack, knockbackAttack);
++                    // Neo: Replace !flag2 (!isCriticalHit) with the logic from the CriticalHitEvent.
++                    boolean sweepAttack = this.isSweepAttack(fullStrengthAttack, critEvent.isCriticalHit() && critEvent.disableSweep(), knockbackAttack);
++
++                    // Neo: Fire the SweepAttackEvent and overwrite the value of flag3 (the local controlling if a sweep will occur).
++                    var sweepEvent = net.neoforged.neoforge.common.CommonHooks.fireSweepAttack(this, entity, sweepAttack);
++                    sweepAttack = sweepEvent.isSweeping();
++
+                     float oldLivingEntityHealth = 0.0F;
+                     if (entity instanceof LivingEntity livingTarget) {
+                         oldLivingEntityHealth = livingTarget.getHealth();
+@@ -989,7 +_,8 @@
+                             entity, this.getKnockback(entity, damageSource) + (knockbackAttack ? 0.5F : 0.0F), oldMovement, damageSource, totalDamage, true
+                         );
+                         if (sweepAttack) {
+-                            this.doSweepAttack(entity, baseDamage, damageSource, attackStrengthScale);
++                            var sweepHitBox = attackingItemStack.getSweepHitBox(this, entity);
++                            this.doSweepAttack(entity, baseDamage, damageSource, attackStrengthScale, sweepHitBox);
+                         }
+ 
+                         this.attackVisualEffects(entity, criticalAttack, sweepAttack, fullStrengthAttack, false, magicBoost);
+@@ -1004,6 +_,8 @@
+ 
+                 this.postPiercingAttack();
+             }
++            // Neo: Moved from beginning of attack() so that getAttackStrengthScale() returns an accurate value during all attack events
++            this.onAttack();
+         }
+     }
+ 
+@@ -1046,7 +_,8 @@
+             double approximateSpeedSq = this.getKnownMovement().horizontalDistanceSqr();
+             double maxSpeedForSweepAttack = this.getSpeed() * 2.5;
+             if (approximateSpeedSq < Mth.square(maxSpeedForSweepAttack)) {
+-                return this.getItemInHand(InteractionHand.MAIN_HAND).is(ItemTags.SWORDS);
++                // Neo: Make sweep attacks check SWORD_SWEEP instead of ItemTags.SWORDS.
++                return this.getItemInHand(InteractionHand.MAIN_HAND).canPerformAction(net.neoforged.neoforge.common.ItemAbilities.SWORD_SWEEP);
+             }
+         }
+ 
+@@ -1084,11 +_,14 @@
+ 
+     private void itemAttackInteraction(Entity entity, ItemStack attackingItemStack, DamageSource damageSource, boolean applyToTarget) {
+         Entity hurtTarget = entity;
+-        if (entity instanceof EnderDragonPart enderDragonPart) {
+-            hurtTarget = enderDragonPart.parentMob;
++        // Neo: widen check to support non-dragon multipart entities
++        if (entity instanceof net.neoforged.neoforge.entity.PartEntity<?> partEntity) {
++            hurtTarget = partEntity.getParent();
+         }
+ 
+         boolean itemHurtEnemy = false;
++        // Neo: retain copy of the stack for PlayerDestroyItemEvent
++        ItemStack copy = attackingItemStack.copy();
+         if (this.level() instanceof ServerLevel serverLevel) {
+             if (hurtTarget instanceof LivingEntity livingTarget) {
+                 itemHurtEnemy = attackingItemStack.hurtEnemy(livingTarget, this);
+@@ -1105,6 +_,7 @@
+             }
+ 
+             if (attackingItemStack.isEmpty()) {
++                net.neoforged.neoforge.event.EventHooks.onPlayerDestroyItem(this, copy, attackingItemStack == this.getMainHandItem() ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND);
+                 if (attackingItemStack == this.getMainHandItem()) {
+                     this.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                 } else {
+@@ -1150,17 +_,25 @@
+         return 1.0F;
+     }
+ 
++    /// @deprecated Neo: Use [#doSweepAttack(Entity, float, DamageSource, float, AABB)] instead
++    @Deprecated
+     private void doSweepAttack(Entity entity, float baseDamage, DamageSource damageSource, float attackStrengthScale) {
++        this.doSweepAttack(entity, baseDamage, damageSource, attackStrengthScale, entity.getBoundingBox().inflate(1.0, 0.25, 1.0));
++    }
++
++    private void doSweepAttack(Entity entity, float baseDamage, DamageSource damageSource, float attackStrengthScale, AABB sweepHitBox) {
+         this.playServerSideSound(SoundEvents.PLAYER_ATTACK_SWEEP);
+         if (this.level() instanceof ServerLevel serverLevel) {
+             float var12 = 1.0F + (float)this.getAttributeValue(Attributes.SWEEPING_DAMAGE_RATIO) * baseDamage;
+ 
+-            for (LivingEntity nearby : this.level().getEntitiesOfClass(LivingEntity.class, entity.getBoundingBox().inflate(1.0, 0.25, 1.0))) {
++            // Neo: use entity reach instead of constant 9.0. Vanilla uses bottom center-to-center checks here, so don't update this to use canReach, since it uses closest-corner checks.
++            double entityReachSq = Mth.square(this.entityInteractionRange());
++            for (LivingEntity nearby : this.level().getEntitiesOfClass(LivingEntity.class, sweepHitBox)) {
+                 if (nearby != this
+                     && nearby != entity
+                     && !this.isAlliedTo(nearby)
+                     && !(nearby instanceof ArmorStand armorStand && armorStand.isMarker())
+-                    && this.distanceToSqr(nearby) < 9.0) {
++                    && this.distanceToSqr(nearby) < entityReachSq) {
+                     float enchantedDamage = this.getEnchantedDamage(nearby, var12, damageSource) * attackStrengthScale;
+                     if (nearby.hurtServer(serverLevel, damageSource, enchantedDamage)) {
+                         nearby.knockback(
+@@ -1329,6 +_,7 @@
+     }
+ 
+     public void stopSleepInBed(boolean forcefulWakeUp, boolean updateLevelList) {
++        net.neoforged.neoforge.event.EventHooks.onPlayerWakeup(this, forcefulWakeUp, updateLevelList);
+         super.stopSleeping();
+         if (this.level() instanceof ServerLevel && updateLevelList) {
+             ((ServerLevel)this.level()).updateSleepingPlayerList();
+@@ -1432,7 +_,9 @@
+ 
+     @Override
+     public boolean causeFallDamage(double fallDistance, float damageModifier, DamageSource damageSource) {
+-        if (this.abilities.mayfly) {
++        // Neo: check creative flight attribute
++        if (this.mayFly()) {
++            net.neoforged.neoforge.event.EventHooks.onPlayerFall(this, damageModifier, damageModifier);
+             return false;
+         }
+ 
+@@ -1467,13 +_,15 @@
+     protected void playStepSound(BlockPos onPos, BlockState onState) {
+         if (this.isInSwimmableLiquid()) {
+             this.waterSwimSound();
+-            this.playMuffledStepSound(onState);
++            // Neo: add position context
++            this.playMuffledStepSound(onState, onPos);
+         } else {
+             BlockPos primaryStepSoundPos = this.getPrimaryStepSoundBlockPos(onPos);
+             if (!onPos.equals(primaryStepSoundPos)) {
+                 BlockState primaryStepState = this.level().getBlockState(primaryStepSoundPos);
+                 if (primaryStepState.is(BlockTags.COMBINATION_STEP_SOUND_BLOCKS)) {
+-                    this.playCombinationStepSounds(primaryStepState, onState);
++                    // Neo: add position context
++                    this.playCombinationStepSounds(primaryStepState, onState, primaryStepSoundPos, onPos);
+                 } else {
+                     super.playStepSound(primaryStepSoundPos, primaryStepState);
+                 }
+@@ -1504,6 +_,12 @@
+     }
+ 
+     public void giveExperiencePoints(int i) {
++        var event = new net.neoforged.neoforge.event.entity.player.PlayerXpEvent.XpChange(this, i);
++        if (net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(event).isCanceled()) {
++            return;
++        }
++        i = event.getAmount();
++
+         this.increaseScore(i);
+         this.experienceProgress = this.experienceProgress + (float)i / this.getXpNeededForNextLevel();
+         this.totalExperience = Math.clamp(this.totalExperience + i, 0, Integer.MAX_VALUE);
+@@ -1531,7 +_,8 @@
+     }
+ 
+     public void onEnchantmentPerformed(ItemStack itemStack, int enchantmentCost) {
+-        this.experienceLevel -= enchantmentCost;
++        // Neo: defer to giveExperienceLevel() for event dispatch
++        this.giveExperienceLevels(-enchantmentCost);
+         if (this.experienceLevel < 0) {
+             this.experienceLevel = 0;
+             this.experienceProgress = 0.0F;
+@@ -1542,6 +_,12 @@
+     }
+ 
+     public void giveExperienceLevels(int amount) {
++        var event = new net.neoforged.neoforge.event.entity.player.PlayerXpEvent.LevelChange(this, amount);
++        if (net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(event).isCanceled()) {
++            return;
++        }
++        amount = event.getLevels();
++
+         this.experienceLevel = IntMath.saturatedAdd(this.experienceLevel, amount);
+         if (this.experienceLevel < 0) {
+             this.experienceLevel = 0;
+@@ -1573,7 +_,8 @@
+     }
+ 
+     protected boolean hasEnoughFoodToDoExhaustiveManoeuvres() {
+-        return this.getFoodData().hasEnoughFood() || this.getAbilities().mayfly;
++        // Neo: check creative flight attribute
++        return this.getFoodData().hasEnoughFood() || this.mayFly();
+     }
+ 
+     public FoodData getFoodData() {
+@@ -1677,7 +_,14 @@
+ 
+     @Override
+     public Component getDisplayName() {
+-        MutableComponent result = PlayerTeam.formatNameForTeam(this.getTeam(), this.getName());
++        if (this.displayName == null) {
++            this.displayName = net.neoforged.neoforge.event.EventHooks.getPlayerDisplayName(this, this.getName());
++        }
++        // Neo: apply prefixes and suffixes
++        MutableComponent result = Component.literal("");
++        result = this.prefixes.stream().reduce(result, MutableComponent::append);
++        result = result.append(PlayerTeam.formatNameForTeam(this.getTeam(), this.displayName));
++        result = this.suffixes.stream().reduce(result, MutableComponent::append);
+         return this.decorateDisplayNameComponent(result);
+     }
+ 
+@@ -1863,22 +_,24 @@
+             return ItemStack.EMPTY;
+         }
+ 
+-        Predicate<ItemStack> supportedProjectiles = ((ProjectileWeaponItem)heldWeapon.getItem()).getSupportedHeldProjectiles();
++        // Neo: allow modded weapons to provide a stack-sensitive predicate
++        Predicate<ItemStack> supportedProjectiles = ((ProjectileWeaponItem)heldWeapon.getItem()).getSupportedHeldProjectiles(heldWeapon);
+         ItemStack heldProjectile = ProjectileWeaponItem.getHeldProjectile(this, supportedProjectiles);
+         if (!heldProjectile.isEmpty()) {
+-            return heldProjectile;
++            return net.neoforged.neoforge.common.CommonHooks.getProjectile(this, heldWeapon, heldProjectile);
+         }
+ 
+-        supportedProjectiles = ((ProjectileWeaponItem)heldWeapon.getItem()).getAllSupportedProjectiles();
++        // Neo: allow modded weapons to provide a stack-sensitive predicate
++        supportedProjectiles = ((ProjectileWeaponItem)heldWeapon.getItem()).getAllSupportedProjectiles(heldWeapon);
+ 
+         for (int i = 0; i < this.inventory.getContainerSize(); i++) {
+             ItemStack itemStack = this.inventory.getItem(i);
+             if (supportedProjectiles.test(itemStack)) {
+-                return itemStack;
++                return net.neoforged.neoforge.common.CommonHooks.getProjectile(this, heldWeapon, itemStack);
+             }
+         }
+ 
+-        return this.hasInfiniteMaterials() ? new ItemStack(Items.ARROW) : ItemStack.EMPTY;
++        return net.neoforged.neoforge.common.CommonHooks.getProjectile(this, heldWeapon, this.hasInfiniteMaterials() ? ((ProjectileWeaponItem)heldWeapon.getItem()).getDefaultCreativeAmmo(this, heldWeapon) : ItemStack.EMPTY);
+     }
+ 
+     @Override
+@@ -1918,7 +_,7 @@
+     }
+ 
+     public boolean isScoping() {
+-        return this.isUsingItem() && this.getUseItem().is(Items.SPYGLASS);
++        return this.isUsingItem() && this.getUseItem().canPerformAction(net.neoforged.neoforge.common.ItemAbilities.SPYGLASS_SCOPE);
+     }
+ 
+     @Override
+@@ -2055,5 +_,44 @@
+         public static final Player.BedSleepingProblem OBSTRUCTED = new Player.BedSleepingProblem(Component.translatable("block.minecraft.bed.obstructed"));
+         public static final Player.BedSleepingProblem OTHER_PROBLEM = new Player.BedSleepingProblem(null);
+         public static final Player.BedSleepingProblem NOT_SAFE = new Player.BedSleepingProblem(Component.translatable("block.minecraft.bed.not_safe"));
++    }
++
++    /// Neo: {@return the player name prefixes}
++    public Collection<MutableComponent> getPrefixes() {
++        return this.prefixes;
++    }
++
++    /// Neo: {@return the player name suffixes}
++    public Collection<MutableComponent> getSuffixes() {
++        return this.suffixes;
++    }
++
++    /// Neo: Force the displayed name to refresh, by firing [net.neoforged.neoforge.event.entity.player.PlayerEvent.NameFormat], using the real player name as event parameter.
++    public void refreshDisplayName() {
++        this.displayName = net.neoforged.neoforge.event.EventHooks.getPlayerDisplayName(this, this.getName());
++    }
++
++    /// Neo: Force a pose for the player. If set, the vanilla pose determination and clearance check is skipped. Make sure the pose is clear yourself (e.g. in PlayerTick).
++    /// This has to be set just once, do not set it every tick.
++    /// Make sure to clear (null) the pose if not required anymore and only use if necessary.
++    public void setForcedPose(@Nullable Pose pose) {
++        this.forcedPose = pose;
++    }
++
++    /// Neo: {@return The forced pose if set, null otherwise}
++    @Nullable
++    public Pose getForcedPose() {
++        return this.forcedPose;
++    }
++
++    @Override
++    public net.minecraft.world.entity.item.@Nullable ItemEntity drop(ItemStack itemStack, boolean thrownFromHand, net.minecraft.util.Prediction prediction) {
++        return net.neoforged.neoforge.common.CommonHooks.onPlayerTossEvent(this, itemStack, thrownFromHand, prediction);
++    }
++
++    /// Neo: internal, expose super implementation for ItemTossEvent
++    @org.jetbrains.annotations.ApiStatus.Internal
++    public net.minecraft.world.entity.item.@Nullable ItemEntity dropWithoutEvent(ItemStack itemStack, boolean thrownFromHand, net.minecraft.util.Prediction prediction) {
++        return super.drop(itemStack, thrownFromHand, prediction);
+     }
+ }

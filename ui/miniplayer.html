@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Solvarix — Mini</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0d0d12; color: #ececf1; font: 13px/1.4 "Segoe UI", system-ui, sans-serif; user-select: none; overflow: hidden; }
+  body { display: flex; flex-direction: column; justify-content: center; padding: 10px 14px; gap: 6px; -webkit-app-region: drag; }
+  b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .muted { color: #8d8d9a; font-size: 12px; }
+  .row { display: flex; gap: 6px; -webkit-app-region: no-drag; }
+  button { flex: 1; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.09); color: inherit; border-radius: 8px; padding: 5px 8px; font: inherit; cursor: pointer; }
+  button:hover { background: rgba(255,255,255,.14); }
+  button.danger { background: #ef4f5e33; border-color: #ef4f5e; }
+</style>
+</head>
+<body>
+  <b id="name">Aucune partie en cours</b>
+  <span class="muted" id="status">—</span>
+  <div class="row">
+    <button id="stop" class="danger">Arrêter</button>
+    <button id="show">Launcher</button>
+  </div>
+<script>
+  const { invoke } = window.__TAURI__.core;
+  const { listen } = window.__TAURI__.event;
+  const name = document.querySelector("#name"), status = document.querySelector("#status");
+  listen("game-started", ({ payload }) => { name.textContent = payload || "Minecraft"; status.textContent = "En cours…"; });
+  listen("game-exit", () => { name.textContent = "Aucune partie en cours"; status.textContent = "—"; });
+  listen("game-error", () => { status.textContent = "Erreur de lancement."; });
+  document.querySelector("#stop").onclick = () => invoke("kill_game");
+  document.querySelector("#show").onclick = () => invoke("show_main_window");
+  invoke("miniplayer_state").then((s) => { if (s) { name.textContent = s; status.textContent = "En cours…"; } });
+</script>
+</body>
+</html>

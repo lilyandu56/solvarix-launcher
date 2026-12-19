@@ -1,0 +1,20 @@
+--- a/net/minecraft/world/entity/animal/camel/Camel.java
++++ b/net/minecraft/world/entity/animal/camel/Camel.java
+@@ -138,7 +_,8 @@
+         return super.finalizeSpawn(level, difficulty, spawnReason, groupData);
+     }
+ 
+-    public static boolean checkCamelSpawnRules(EntityType<Camel> type, LevelAccessor level, EntitySpawnReason spawnReason, BlockPos pos, RandomSource random) {
++    // Neo: widen generic to support subclasses
++    public static boolean checkCamelSpawnRules(EntityType<? extends Camel> type, LevelAccessor level, EntitySpawnReason spawnReason, BlockPos pos, RandomSource random) {
+         return level.getBlockState(pos.below()).is(BlockTags.CAMELS_SPAWNABLE_ON) && isBrightEnoughToSpawn(level, pos);
+     }
+ 
+@@ -309,6 +_,7 @@
+         this.dashCooldown = 55;
+         this.setDashing(true);
+         this.needsSync = true;
++        net.neoforged.neoforge.common.CommonHooks.onLivingJump(this);
+     }
+ 
+     public boolean isDashing() {

@@ -1,0 +1,184 @@
+--- a/net/minecraft/world/level/storage/loot/LootTable.java
++++ b/net/minecraft/world/level/storage/loot/LootTable.java
+@@ -39,7 +_,7 @@
+             i -> i.group(
+                     LootContextParamSets.CODEC.lenientOptionalFieldOf("type", DEFAULT_PARAM_SET).forGetter(t -> t.paramSet),
+                     Identifier.CODEC.optionalFieldOf("random_sequence").forGetter(t -> t.randomSequence),
+-                    LootPool.CODEC.listOf().optionalFieldOf("pools", List.of()).forGetter(t -> t.pools),
++                    net.neoforged.neoforge.common.CommonHooks.lootPoolsCodec(LootPool::setName).optionalFieldOf("pools", List.of()).forGetter(t -> t.pools),
+                     LootItemFunctions.CODEC.optionalFieldOf("modifier").forGetter(t -> t.modifier)
+                 )
+                 .apply(i, LootTable::new)
+@@ -47,16 +_,23 @@
+     );
+     public static final Codec<Holder<LootTable>> CODEC = RegistryCodecs.holder(Registries.LOOT_TABLE, DIRECT_CODEC);
+     public static final Codec<HolderSet<LootTable>> LIST_CODEC = RegistryCodecs.holderSet(Registries.LOOT_TABLE, DIRECT_CODEC);
+-    public static final LootTable EMPTY = new LootTable(LootContextParamSets.EMPTY, Optional.empty(), List.of(), Optional.empty());
++    // Neo: set ID on the empty table
++    public static final LootTable EMPTY = new LootTable(LootContextParamSets.EMPTY, Optional.empty(), List.of(), Optional.empty()).setLootTableId(Identifier.withDefaultNamespace("empty"));
+     private final ContextKeySet paramSet;
+     private final Optional<Identifier> randomSequence;
+     private final List<LootPool> pools;
+     private final Optional<Holder<LootItemFunction>> modifier;
++    /// Neo: holds the ID of this loot table, if available
++    @org.jspecify.annotations.Nullable
++    private Identifier lootTableId;
++    /// Neo: indicates whether this pool has been frozen to prevent manipulation outside of Neo APIs
++    private boolean isFrozen = false;
+ 
+     private LootTable(ContextKeySet paramSet, Optional<Identifier> randomSequence, List<LootPool> pools, Optional<Holder<LootItemFunction>> modifier) {
+         this.paramSet = paramSet;
+         this.randomSequence = randomSequence;
+-        this.pools = pools;
++        // Neo: keep pools list mutable
++        this.pools = new ArrayList<>(pools);
+         this.modifier = modifier;
+     }
+ 
+@@ -78,10 +_,14 @@
+         };
+     }
+ 
++    /// @deprecated Neo: use [#getRandomItems] instead to ensure Global Loot Modifiers are applied
++    @Deprecated
+     public void getRandomItemsRaw(LootParams params, Consumer<ItemStack> output) {
+         this.getRandomItemsRaw(new LootContext.Builder(params).create(this.randomSequence), output);
+     }
+ 
++    /// @deprecated Neo: use [#getRandomItems] instead to ensure Global Loot Modifiers are applied
++    @Deprecated
+     public void getRandomItemsRaw(LootContext context, Consumer<ItemStack> output) {
+         LootContext.VisitedEntry<?> breadcrumb = LootContext.createVisitedEntry(this);
+         if (context.pushVisitedElement(breadcrumb)) {
+@@ -98,18 +_,18 @@
+     }
+ 
+     public void getRandomItems(LootParams params, long optionalLootTableSeed, Consumer<ItemStack> output) {
+-        this.getRandomItemsRaw(
+-            new LootContext.Builder(params).withOptionalRandomSeed(optionalLootTableSeed).create(this.randomSequence),
+-            createStackSplitter(params.getLevel(), output)
+-        );
++        // Neo: defer to getRandomItems(LootContext) as a single entrypoint for GLMs (stack splitter handling is moved there)
++        this.getRandomItems(new LootContext.Builder(params).withOptionalRandomSeed(optionalLootTableSeed).create(this.randomSequence)).forEach(output);
+     }
+ 
+     public void getRandomItems(LootParams params, Consumer<ItemStack> output) {
+-        this.getRandomItemsRaw(params, createStackSplitter(params.getLevel(), output));
++        // Neo: defer to getRandomItems(LootContext) as a single entrypoint for GLMs (stack splitter handling is moved there)
++        this.getRandomItems(params).forEach(output);
+     }
+ 
+     public void getRandomItems(LootContext context, Consumer<ItemStack> output) {
+-        this.getRandomItemsRaw(context, createStackSplitter(context.getLevel(), output));
++        // Neo: defer to getRandomItems(LootContext) as a single entrypoint for GLMs (stack splitter handling is moved there)
++        this.getRandomItems(context).forEach(output);
+     }
+ 
+     public ObjectArrayList<ItemStack> getRandomItems(LootParams params, RandomSource randomSource) {
+@@ -126,7 +_,8 @@
+ 
+     private ObjectArrayList<ItemStack> getRandomItems(LootContext context) {
+         ObjectArrayList<ItemStack> result = new ObjectArrayList<>();
+-        this.getRandomItems(context, result::add);
++        this.getRandomItemsRaw(context, createStackSplitter(context.getLevel(), result::add));
++        result = net.neoforged.neoforge.common.CommonHooks.modifyLoot(this.getLootTableId(), result, context);
+         return result;
+     }
+ 
+@@ -209,6 +_,67 @@
+         return slots;
+     }
+ 
++    /// Neo: freeze this loot table and its pools
++    public void freeze() {
++        this.isFrozen = true;
++        this.pools.forEach(LootPool::freeze);
++    }
++
++    /// Neo: {@return whether this loot table is frozen}
++    public boolean isFrozen() {
++        return this.isFrozen;
++    }
++
++    /// Neo: assert that this loot table is not frozen
++    private void checkFrozen() {
++        if (this.isFrozen()) {
++            throw new RuntimeException("Attempted to modify LootTable after being finalized!");
++        }
++    }
++
++    /// Neo: capture the ID of this loot table
++    public LootTable setLootTableId(Identifier id) {
++        if (this.lootTableId != null && !this.lootTableId.equals(id)) {
++            throw new IllegalStateException("Attempted to rename loot table from '" + this.lootTableId + "' to '" + id + "': this is not supported");
++        }
++        this.lootTableId = java.util.Objects.requireNonNull(id);
++        return this;
++    }
++
++    /// Neo: {@return the ID of this loot table}
++    /// Falls back to [net.neoforged.neoforge.common.loot.LootTableIdCondition#UNKNOWN_LOOT_TABLE] if the ID is not known
++    public Identifier getLootTableId() {
++        return java.util.Objects.requireNonNullElse(this.lootTableId, net.neoforged.neoforge.common.loot.LootTableIdCondition.UNKNOWN_LOOT_TABLE);
++    }
++
++    /// Neo: {@return the loot pool with the given name, if present}
++    @org.jspecify.annotations.Nullable
++    public LootPool getPool(String name) {
++        return pools.stream().filter(e -> name.equals(e.getName())).findFirst().orElse(null);
++    }
++
++    /// Neo: removes and returns the loot pool with the given name, if present
++    @org.jspecify.annotations.Nullable
++    public LootPool removePool(String name) {
++        this.checkFrozen();
++        for (LootPool pool : this.pools) {
++            if (name.equals(pool.getName())) {
++                this.pools.remove(pool);
++                return pool;
++            }
++        }
++        return null;
++    }
++
++    /// Neo: add the given pool to this loot table
++    public void addPool(LootPool pool) {
++        this.checkFrozen();
++        if (pools.stream().anyMatch(e -> e == pool || e.getName() != null && e.getName().equals(pool.getName()))) {
++            throw new RuntimeException("Attempted to add a duplicate pool to loot table: " + pool.getName());
++        }
++        this.pools.add(pool);
++    }
++
+     public static LootTable.Builder lootTable() {
+         return new LootTable.Builder();
+     }
+@@ -218,6 +_,7 @@
+         private final ImmutableList.Builder<Holder<LootItemFunction>> functions = ImmutableList.builder();
+         private ContextKeySet paramSet = LootTable.DEFAULT_PARAM_SET;
+         private Optional<Identifier> randomSequence = Optional.empty();
++        private final List<net.neoforged.neoforge.common.conditions.ICondition> conditions = new ArrayList<>();
+ 
+         public LootTable.Builder withPool(LootPool.Builder pool) {
+             this.pools.add(pool.build());
+@@ -245,6 +_,20 @@
+ 
+         public LootTable build() {
+             return new LootTable(this.paramSet, this.randomSequence, this.pools.build(), FunctionUserBuilder.buildFunction(this.functions.build()));
++        }
++
++        public LootTable.Builder withCondition(net.neoforged.neoforge.common.conditions.ICondition condition) {
++            this.conditions.add(condition);
++            return this;
++        }
++
++        public LootTable.Builder withConditions(List<net.neoforged.neoforge.common.conditions.ICondition> conditions) {
++            this.conditions.addAll(conditions);
++            return this;
++        }
++
++        public List<net.neoforged.neoforge.common.conditions.ICondition> buildConditions() {
++            return List.copyOf(this.conditions);
+         }
+     }
+ }

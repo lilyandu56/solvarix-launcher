@@ -1,0 +1,125 @@
+--- a/net/minecraft/world/level/storage/loot/LootPool.java
++++ b/net/minecraft/world/level/storage/loot/LootPool.java
+@@ -34,6 +_,8 @@
+                 LootItemFunctions.CODEC.optionalFieldOf("modifier").forGetter(p -> p.modifier),
+                 ContextIntProviders.CODEC.fieldOf("rolls").forGetter(p -> p.rolls),
+                 ContextFloatProviders.CODEC.optionalFieldOf("bonus_rolls", ContextFloatProviders.exactly(0.0F)).forGetter(p -> p.bonusRolls)
++                // Neo: add support for named pools
++                , Codec.STRING.optionalFieldOf("name").forGetter(pool -> Optional.ofNullable(pool.name).filter(name -> !name.startsWith("custom#")))
+             )
+             .apply(i, LootPool::new)
+     );
+@@ -42,6 +_,11 @@
+     private final Optional<Holder<LootItemFunction>> modifier;
+     private Holder<ContextIntProvider> rolls;
+     private Holder<ContextFloatProvider> bonusRolls;
++    /// Neo: indicates whether this pool has been frozen to prevent manipulation outside of Neo APIs
++    private boolean isFrozen = false;
++    /// Neo: holds the name of this pool, if present
++    @org.jspecify.annotations.Nullable
++    private String name;
+ 
+     private LootPool(
+         List<LootPoolEntryContainer> entries,
+@@ -49,7 +_,9 @@
+         Optional<Holder<LootItemFunction>> modifier,
+         Holder<ContextIntProvider> rolls,
+         Holder<ContextFloatProvider> bonusRolls
++        , Optional<String> name
+     ) {
++        this.name = name.orElse(null);
+         this.entries = entries;
+         this.condition = condition;
+         this.modifier = modifier;
+@@ -111,6 +_,59 @@
+         }
+     }
+ 
++    /// Neo: freeze this loot pool
++    public void freeze() {
++        this.isFrozen = true;
++    }
++
++    /// Neo: {@return whether this loot pool is frozen}
++    public boolean isFrozen() {
++        return this.isFrozen;
++    }
++
++    /// Neo: assert that this loot pool is not frozen
++    private void checkFrozen() {
++        if (this.isFrozen()) {
++            throw new RuntimeException("Attempted to modify LootPool after being frozen!");
++        }
++    }
++
++    /// Neo: {@return the name of this loot pool, if present}
++    @org.jspecify.annotations.Nullable
++    public String getName() {
++        return this.name;
++    }
++
++    /// Neo: set the name of this loot pool
++    void setName(final String name) {
++        if (this.name != null) {
++            throw new UnsupportedOperationException("Cannot change the name of a pool when it has a name set!");
++        }
++        this.name = name;
++    }
++
++    /// Neo: {@return the rolls into provider}
++    public Holder<ContextIntProvider> getRolls() {
++        return this.rolls;
++    }
++
++    /// Neo: {@return the bonus rolls int provider}
++    public Holder<ContextFloatProvider> getBonusRolls() {
++        return this.bonusRolls;
++    }
++
++    /// Neo: set the rools int provider
++    public void setRolls(Holder<ContextIntProvider> rolls) {
++        this.checkFrozen();
++        this.rolls = rolls;
++    }
++
++    /// Neo: set the bonus rolls int provider
++    public void setBonusRolls(Holder<ContextFloatProvider> bonusRolls) {
++        this.checkFrozen();
++        this.bonusRolls = bonusRolls;
++    }
++
+     public static LootPool.Builder lootPool() {
+         return new LootPool.Builder();
+     }
+@@ -121,6 +_,9 @@
+         private final ImmutableList.Builder<Holder<LootItemFunction>> functions = ImmutableList.builder();
+         private Holder<ContextIntProvider> rolls = ContextIntProviders.exactly(1);
+         private Holder<ContextFloatProvider> bonusRolls = ContextFloatProviders.exactly(0.0F);
++        /// Neo: holds the name of the loot pool
++        @org.jspecify.annotations.Nullable
++        private String name;
+ 
+         public LootPool.Builder setRolls(Holder<ContextIntProvider> rolls) {
+             this.rolls = rolls;
+@@ -159,6 +_,12 @@
+             return this;
+         }
+ 
++        /// Neo: set the name of the loot pool
++        public LootPool.Builder name(String name) {
++            this.name = name;
++            return this;
++        }
++
+         public LootPool build() {
+             return new LootPool(
+                 this.entries.build(),
+@@ -166,6 +_,8 @@
+                 FunctionUserBuilder.buildFunction(this.functions.build()),
+                 this.rolls,
+                 this.bonusRolls
++                // Neo: add name
++                , Optional.ofNullable(this.name)
+             );
+         }
+     }

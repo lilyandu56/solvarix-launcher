@@ -1,0 +1,13 @@
+--- a/com/mojang/blaze3d/platform/Window.java
++++ b/com/mojang/blaze3d/platform/Window.java
+@@ -361,6 +_,10 @@
+ 
+     private void refreshMouseState() {
+         this.updateWindowMouseGrab();
++        // Neo: prevent crash during ELS handover
++        if (Minecraft.getInstance().mouseHandler == null) {
++            return;
++        }
+         Minecraft.getInstance().mouseHandler.refreshMouseState();
+     }
+ 

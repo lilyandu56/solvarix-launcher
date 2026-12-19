@@ -1,0 +1,79 @@
+--- a/net/minecraft/client/model/HumanoidModel.java
++++ b/net/minecraft/client/model/HumanoidModel.java
+@@ -29,6 +_,8 @@
+ import net.neoforged.api.distmarker.Dist;
+ import net.neoforged.api.distmarker.OnlyIn;
+ 
++import net.neoforged.fml.common.asm.enumextension.IExtensibleEnum;
++
+ @OnlyIn(Dist.CLIENT)
+ public class HumanoidModel<T extends HumanoidRenderState> extends EntityModel<T> implements ArmedModel<T>, HeadedModel {
+     public static final float OVERLAY_SCALE = 0.25F;
+@@ -389,6 +_,10 @@
+                 break;
+             case SPEAR:
+                 SpearAnimations.thirdPersonHandUse(this.rightArm, this.head, HumanoidArm.RIGHT, state.getUseItemStackForArm(HumanoidArm.RIGHT), state);
++                break;
++            default:
++                // Neo: apply transforms for custom arm poses
++                state.rightArmPose.applyTransform(this, state, net.minecraft.world.entity.HumanoidArm.RIGHT);
+         }
+     }
+ 
+@@ -434,6 +_,10 @@
+                 break;
+             case SPEAR:
+                 SpearAnimations.thirdPersonHandUse(this.leftArm, this.head, HumanoidArm.LEFT, state.getUseItemStackForArm(HumanoidArm.LEFT), state);
++                break;
++            default:
++                // Neo: apply transforms for custom arm poses
++                state.leftArmPose.applyTransform(this, state, net.minecraft.world.entity.HumanoidArm.LEFT);
+         }
+     }
+ 
+@@ -495,7 +_,7 @@
+         return this.head;
+     }
+ 
+-    public enum ArmPose {
++    public enum ArmPose implements IExtensibleEnum {
+         EMPTY(false, false),
+         ITEM(false, false),
+         BLOCK(false, false),
+@@ -518,9 +_,19 @@
+         private final boolean twoHanded;
+         private final boolean affectsOffhandPose;
+ 
++        private final net.neoforged.neoforge.client.@org.jspecify.annotations.Nullable IArmPoseTransformer armPoseTransformer;
++
++        @net.neoforged.fml.common.asm.enumextension.ReservedConstructor
+         ArmPose(boolean twoHanded, boolean affectsOffhandPose) {
+             this.twoHanded = twoHanded;
+             this.affectsOffhandPose = affectsOffhandPose;
++            this.armPoseTransformer = null;
++        }
++
++        ArmPose(boolean twoHanded, boolean affectsOffhandPose, net.neoforged.neoforge.client.IArmPoseTransformer armPoseTransformer) {
++            this.twoHanded = twoHanded;
++            this.affectsOffhandPose = affectsOffhandPose;
++            this.armPoseTransformer = java.util.Objects.requireNonNull(armPoseTransformer, "Cannot create new ArmPose with null transformer!");
+         }
+ 
+         public boolean isTwoHanded() {
+@@ -529,6 +_,16 @@
+ 
+         public boolean affectsOffhandPose() {
+             return this.affectsOffhandPose;
++        }
++
++        public <T extends HumanoidRenderState> void applyTransform(HumanoidModel<T> model, T entity, net.minecraft.world.entity.HumanoidArm arm) {
++            if (this.armPoseTransformer != null) {
++                this.armPoseTransformer.applyTransform(model, entity, arm);
++            }
++        }
++
++        public static net.neoforged.fml.common.asm.enumextension.ExtensionInfo getExtensionInfo() {
++            return net.neoforged.fml.common.asm.enumextension.ExtensionInfo.nonExtended(HumanoidModel.ArmPose.class);
+         }
+ 
+         public <S extends ArmedEntityRenderState> void animateUseItem(S state, PoseStack poseStack, float ticksUsingItem, HumanoidArm arm, ItemStack actualItem) {

@@ -1,0 +1,149 @@
+--- a/net/minecraft/world/level/block/Block.java
++++ b/net/minecraft/world/level/block/Block.java
+@@ -78,10 +_,12 @@
+ import org.jspecify.annotations.Nullable;
+ import org.slf4j.Logger;
+ 
+-public class Block extends BlockBehaviour implements ItemLike {
++import net.neoforged.neoforge.common.extensions.IBlockExtension;
++
++public class Block extends BlockBehaviour implements ItemLike, IBlockExtension {
+     private static final Logger LOGGER = LogUtils.getLogger();
+     private final Holder.Reference<Block> builtInRegistryHolder = BuiltInRegistries.BLOCK.createIntrusiveHolder(this);
+-    public static final IdMapper<BlockState> BLOCK_STATE_REGISTRY = new IdMapper<>();
++    public static final IdMapper<BlockState> BLOCK_STATE_REGISTRY = net.neoforged.neoforge.registries.RegistryManager.getBlockStateIDMap();
+     public static final StreamCodec<RegistryFriendlyByteBuf, BlockState> BLOCK_STATE_REGISTRY_STREAM_CODEC = ByteBufCodecs.idMapper(
+             BLOCK_STATE_REGISTRY::byIdOrThrow, BLOCK_STATE_REGISTRY::getIdOrThrow
+         )
+@@ -124,6 +_,10 @@
+         map.defaultReturnValue((byte)127);
+         return map;
+     });
++    /// Neo: Short-lived holder of dropped item entities. Used mainly for Neo hooks and event logic.
++    /// When not null, records all item entities from [#popResource(Level, Supplier, ItemStack)] instead of adding them to the world.
++    @Nullable
++    private static List<ItemEntity> capturedDrops = null;
+ 
+     public static int getId(@Nullable BlockState blockState) {
+         if (blockState == null) {
+@@ -235,7 +_,8 @@
+         this.createBlockStateDefinition(builder);
+         this.stateDefinition = builder.create(Block::defaultBlockState, BlockState::new);
+         this.registerDefaultState(this.stateDefinition.any());
+-        if (DevUtil.IS_RUNNING_IN_IDE) {
++        // Neo: disable block class name check
++        if (DevUtil.IS_RUNNING_IN_IDE && false) {
+             String className = this.getClass().getSimpleName();
+             if (!className.endsWith("Block")) {
+                 LOGGER.error("Block classes should end with Block and {} doesn't.", className);
+@@ -290,7 +_,14 @@
+         }
+     }
+ 
++    /// @deprecated Neo: use [#shouldRenderFace(BlockGetter, BlockPos, BlockState, BlockState, Direction)] instead
++    @Deprecated
+     public static boolean shouldRenderFace(BlockState state, BlockState neighborState, Direction direction) {
++        return shouldRenderFace(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO, state, neighborState, direction);
++    }
++
++    /// Neo: overload of [#shouldRenderFace(BlockState, BlockState, Direction)] with level context
++    public static boolean shouldRenderFace(BlockGetter level, BlockPos pos, BlockState state, BlockState neighborState, Direction direction) {
+         VoxelShape occluder = neighborState.getFaceOcclusionShape(direction.getOpposite());
+         if (occluder == Shapes.block()) {
+             return false;
+@@ -300,6 +_,11 @@
+             return false;
+         }
+ 
++        // Neo: let the occluding block indicate that it occludes this block
++        if (neighborState.hidesNeighborFace(level, pos.relative(direction), state, direction.getOpposite()) && state.supportsExternalFaceHiding()) {
++            return false;
++        }
++
+         if (occluder == Shapes.empty()) {
+             return true;
+         }
+@@ -374,8 +_,10 @@
+ 
+     public static void dropResources(BlockState state, Level level, BlockPos pos, @Nullable BlockEntity blockEntity, @Nullable Entity breaker, ItemStack tool) {
+         if (level instanceof ServerLevel serverLevel) {
++            beginCapturingDrops();
+             getDrops(state, serverLevel, pos, blockEntity, breaker, tool).forEach(stack -> popResource(level, pos, stack));
+-            state.spawnAfterBreak(serverLevel, pos, tool, true, breaker);
++            List<ItemEntity> captured = stopCapturingDrops();
++            net.neoforged.neoforge.common.CommonHooks.handleBlockDrops(serverLevel, pos, state, blockEntity, captured, breaker, tool);
+         }
+     }
+ 
+@@ -405,19 +_,28 @@
+     }
+ 
+     private static void popResource(Level level, Supplier<ItemEntity> entityFactory, ItemStack itemStack) {
+-        if (level instanceof ServerLevel serverLevel && !itemStack.isEmpty() && serverLevel.getGameRules().get(GameRules.BLOCK_DROPS)) {
++        // Neo: don't drop items while restoring block snapshots
++        if (level instanceof ServerLevel serverLevel && !itemStack.isEmpty() && serverLevel.getGameRules().get(GameRules.BLOCK_DROPS) && !level.restoringBlockSnapshots) {
+             ItemEntity entity = entityFactory.get();
+             entity.setDefaultPickUpDelay();
++            // Neo: Add drops to the captured list if capturing is enabled.
++            if (capturedDrops != null) {
++                capturedDrops.add(entity);
++                return;
++            }
+             level.addFreshEntity(entity);
+         }
+     }
+ 
+     public void popExperience(ServerLevel level, BlockPos pos, int amount) {
+-        if (level.getGameRules().get(GameRules.BLOCK_DROPS)) {
++        // Neo: don't drop XP while restoring block snapshots
++        if (level.getGameRules().get(GameRules.BLOCK_DROPS) && !level.restoringBlockSnapshots) {
+             ExperienceOrb.award(level, Vec3.atCenterOf(pos), amount);
+         }
+     }
+ 
++    /// @deprecated Neo: use [#getExplosionResistance(BlockState, BlockGetter, BlockPos, Explosion)] instead
++    @Deprecated
+     public float getExplosionResistance() {
+         return this.explosionResistance;
+     }
+@@ -459,6 +_,8 @@
+     public void bounceOn(Level level, BlockState state, BlockPos pos, Entity entity, double fallDistance) {
+     }
+ 
++    /// @deprecated Neo: Use [net.neoforged.neoforge.common.extensions.IBlockStateExtension#getBounceRestitution(Level, BlockPos, Entity)] instead
++    @Deprecated
+     public float getBounceRestitution() {
+         return this.bounceRestitution;
+     }
+@@ -500,6 +_,8 @@
+     public void handlePrecipitation(BlockState state, Level level, BlockPos pos, Biome.Precipitation precipitation) {
+     }
+ 
++    /// @deprecated Neo: use [#canDropFromExplosion(BlockState, BlockGetter, BlockPos, Explosion)] instead
++    @Deprecated
+     public boolean dropFromExplosion(Explosion explosion) {
+         return true;
+     }
+@@ -574,6 +_,22 @@
+ 
+     private static <S extends StateHolder<?, S>, T extends Comparable<T>> S setValueHelper(S state, Property<T> property, Object value) {
+         return state.setValue(property, (T)value);
++    }
++
++    /// Neo: Initializes [#capturedDrops], starting the drop capture process.
++    ///
++    /// @apiNote Must only be called on the server thread.
++    private static void beginCapturingDrops() {
++        capturedDrops = new java.util.ArrayList<>();
++    }
++
++    /// Neo: Ends the drop capture process by setting [#capturedDrops] to null and returning the old list.
++    ///
++    /// @apiNote Must only be called on the server thread.
++    private static List<ItemEntity> stopCapturingDrops() {
++        List<ItemEntity> drops = capturedDrops;
++        capturedDrops = null;
++        return drops;
+     }
+ 
+     @Deprecated

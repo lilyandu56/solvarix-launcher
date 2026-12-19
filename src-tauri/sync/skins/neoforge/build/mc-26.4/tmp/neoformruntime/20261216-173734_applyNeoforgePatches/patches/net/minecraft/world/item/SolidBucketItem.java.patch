@@ -1,0 +1,15 @@
+--- a/net/minecraft/world/item/SolidBucketItem.java
++++ b/net/minecraft/world/item/SolidBucketItem.java
+@@ -39,6 +_,12 @@
+         return this.placeSound;
+     }
+ 
++    /// Neo: {@return the placement sound of this block item}
++    @Override
++    protected Holder<SoundEvent> getPlaceSound(net.minecraft.world.level.block.state.BlockState state, Level level, BlockPos pos, @Nullable Player player) {
++        return this.placeSound;
++    }
++
+     @Override
+     public boolean emptyContents(@Nullable LivingEntity user, Level level, BlockPos pos, @Nullable BlockHitResult hitResult) {
+         if (level.isInWorldBounds(pos) && level.isEmptyBlock(pos)) {

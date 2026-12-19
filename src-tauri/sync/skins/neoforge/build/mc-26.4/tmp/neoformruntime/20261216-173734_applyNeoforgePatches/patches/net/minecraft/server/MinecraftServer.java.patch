@@ -1,0 +1,276 @@
+--- a/net/minecraft/server/MinecraftServer.java
++++ b/net/minecraft/server/MinecraftServer.java
+@@ -187,7 +_,9 @@
+ import org.jspecify.annotations.Nullable;
+ import org.slf4j.Logger;
+ 
+-public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTask> implements CommandSource, ServerInfo, ChunkIOErrorReporter {
++import net.neoforged.neoforge.common.extensions.IMinecraftServerExtension;
++
++public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTask> implements CommandSource, ServerInfo, ChunkIOErrorReporter, IMinecraftServerExtension {
+     private static final Logger LOGGER = LogUtils.getLogger();
+     public static final String VANILLA_BRAND = "vanilla";
+     private static final float AVERAGE_TICK_TIME_SMOOTHING = 0.8F;
+@@ -290,10 +_,14 @@
+     private final PacketProcessor packetProcessor;
+     private final TimerQueue<MinecraftServer> scheduledEvents;
+     private final ServerClockManager clockManager;
++    /// Neo: stores how much time each dimension took per tick over the last 100 ticks
++    private final Map<ResourceKey<Level>, long[]> perDimensionTickTimes = new java.util.IdentityHashMap<>();
++    /// Neo: data attachments scoped to this server
++    private final net.neoforged.neoforge.attachment.ServerSessionData sessionData;
+ 
+     public static <S extends MinecraftServer> S spin(Function<Thread, S> factory) {
+         AtomicReference<S> serverReference = new AtomicReference<>();
+-        Thread thread = new Thread(() -> serverReference.get().runServer(), "Server thread");
++        Thread thread = new Thread(net.neoforged.fml.util.thread.SidedThreadGroups.SERVER, () -> serverReference.get().runServer(), "Server thread");
+         thread.setUncaughtExceptionHandler((t, e) -> LOGGER.error("Uncaught exception in server thread", e));
+         if (Runtime.getRuntime().availableProcessors() > 4) {
+             thread.setPriority(8);
+@@ -358,6 +_,8 @@
+         this.clockManager.init(this);
+         this.customBossEvents = this.savedDataStorage.computeIfAbsent(CustomBossEvents.TYPE);
+         this.scheduledEvents = this.savedDataStorage.computeIfAbsent(TimerQueue.TYPE);
++        // Neo: Actually initialize the session data
++        this.sessionData = net.neoforged.neoforge.attachment.ServerSessionData.create(this);
+     }
+ 
+     protected abstract boolean initServer() throws IOException;
+@@ -431,6 +_,7 @@
+         this.scoreboard.load(this.savedDataStorage.computeIfAbsent(ScoreboardSaveData.TYPE).getData());
+         this.commandStorage = new CommandStorage(this.savedDataStorage);
+         this.stopwatches = this.savedDataStorage.computeIfAbsent(Stopwatches.TYPE);
++        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.level.LevelEvent.Load(levels.get(Level.OVERWORLD)));
+         if (!levelData.isInitialized()) {
+             try {
+                 setInitialSpawn(overworld, levelData, worldOptions.generateBonusChest(), isDebug, this.levelLoadListener);
+@@ -467,6 +_,7 @@
+                 DerivedLevelData derivedLevelData = new DerivedLevelData(this.worldData, levelData);
+                 level = new ServerLevel(this, this.executor, this.storageSource, derivedLevelData, dimension, entry.getValue(), ImmutableList.of(), false);
+                 this.levels.put(dimension, level);
++                net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.level.LevelEvent.Load(levels.get(name)));
+             } else {
+                 level = overworld;
+             }
+@@ -485,6 +_,9 @@
+             levelData.setSpawn(LevelData.RespawnData.of(level.dimension(), BlockPos.ZERO.above(80), 0.0F, 0.0F));
+         } else {
+             ServerChunkCache chunkSource = level.getChunkSource();
++            if (net.neoforged.neoforge.event.EventHooks.onCreateWorldSpawn(level, levelData)) {
++                return;
++            }
+             ChunkPos spawnChunk = chunkSource.getGenerator().getOrigin(chunkSource.randomState());
+             levelLoadListener.start(LevelLoadListener.Stage.PREPARE_GLOBAL_SPAWN, 0);
+             levelLoadListener.updateFocus(level.dimension(), spawnChunk);
+@@ -550,6 +_,7 @@
+                 TicketStorage savedTickets = level.getDataStorage().get(TicketStorage.TYPE);
+                 if (savedTickets != null) {
+                     savedTickets.activateAllDeactivatedTickets();
++                    net.neoforged.neoforge.common.world.chunk.ForcedChunkManager.activateAllDeactivatedTickets(level, savedTickets);
+                 }
+             });
+         }
+@@ -666,6 +_,7 @@
+             if (level != null) {
+                 try {
+                     level.close();
++                    net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.level.LevelEvent.Unload(level));
+                 } catch (IOException e) {
+                     LOGGER.error("Exception closing the level", e);
+                 }
+@@ -712,6 +_,7 @@
+                 throw new IllegalStateException("Failed to initialize server");
+             }
+ 
++            net.neoforged.neoforge.server.ServerLifecycleHooks.handleServerStarted(this);
+             this.nextTickTimeNanos = Util.getNanos();
+             this.statusIcon = this.loadStatusIcon().orElse(null);
+             this.status = this.buildServerStatus();
+@@ -768,6 +_,9 @@
+                 this.isReady = true;
+                 JvmProfiler.INSTANCE.onServerTick(this.smoothedTickTimeMillis);
+             }
++            net.neoforged.neoforge.server.ServerLifecycleHooks.handleServerStopping(this);
++            // Neo: Has to come before MinecraftServer#onServerCrash to avoid race conditions
++            net.neoforged.neoforge.server.ServerLifecycleHooks.expectServerStopped();
+         } catch (Throwable t) {
+             LOGGER.error("Encountered an unexpected exception", t);
+             CrashReport report = constructOrExtractCrashReport(t);
+@@ -779,6 +_,8 @@
+                 LOGGER.error("We were unable to save this crash report to disk.");
+             }
+ 
++            // Neo: Has to come before MinecraftServer#onServerCrash to avoid race conditions
++            net.neoforged.neoforge.server.ServerLifecycleHooks.expectServerStopped();
+             this.onServerCrash(report);
+         } finally {
+             try {
+@@ -787,6 +_,7 @@
+             } catch (Throwable t) {
+                 LOGGER.error("Exception stopping the server", t);
+             } finally {
++                net.neoforged.neoforge.server.ServerLifecycleHooks.handleServerStopped(this);
+                 this.onServerExit();
+             }
+         }
+@@ -968,6 +_,7 @@
+         }
+ 
+         this.tickCount++;
++        net.neoforged.neoforge.event.EventHooks.fireServerTickPre(haveTime, this);
+         this.tickRateManager.tick();
+         this.tickChildren(haveTime);
+         if (nano - this.lastServerStatus >= STATUS_EXPIRE_TIME_NANOS) {
+@@ -990,6 +_,7 @@
+         this.smoothedTickTimeMillis = this.smoothedTickTimeMillis * 0.8F + (float)tickTime / (float)TimeUtil.NANOSECONDS_PER_MILLISECOND * 0.19999999F;
+         this.logTickMethodTime(nano);
+         profiler.pop();
++        net.neoforged.neoforge.event.EventHooks.fireServerTickPost(haveTime, this);
+     }
+ 
+     protected void processPacketsAndTick(boolean sprinting) {
+@@ -1053,6 +_,7 @@
+             Optional.ofNullable(this.statusIcon),
+             this.enforceSecureProfile(),
+             Optional.ofNullable(this.statusContactDetails())
++            , true //TODO Neo: Possible build a system which indicates what the status of the modded server is.
+         );
+     }
+ 
+@@ -1098,8 +_,11 @@
+         this.updateEffectiveRespawnData();
+ 
+         for (ServerLevel level : this.getAllLevels()) {
++            // Neo: capture dimension tick start time for per-dimension tick time measurement
++            long tickStart = Util.getNanos();
+             profiler.push(() -> level + " " + level.dimension().identifier());
+             profiler.push("tick");
++            net.neoforged.neoforge.event.EventHooks.fireLevelTickPre(level, haveTime);
+ 
+             try {
+                 level.tick(haveTime);
+@@ -1108,9 +_,12 @@
+                 level.fillReportDetails(report);
+                 throw new ReportedException(report);
+             }
++            net.neoforged.neoforge.event.EventHooks.fireLevelTickPost(level, haveTime);
+ 
+             profiler.pop();
+             profiler.pop();
++            // Neo: store the time this dimension took to tick
++            this.perDimensionTickTimes.computeIfAbsent(level.dimension(), _ -> new long[100])[this.tickCount % 100] = Util.getNanos() - tickStart;
+         }
+ 
+         profiler.popPush("connection");
+@@ -1119,7 +_,7 @@
+         this.playerList.tick();
+         profiler.popPush("debugSubscribers");
+         this.debugSubscribers.tick();
+-        if (this.tickRateManager.runsNormally()) {
++        if (net.neoforged.neoforge.gametest.GameTestHooks.isGametestEnabled() && this.tickRateManager.runsNormally()) {
+             profiler.popPush("gameTests");
+             GameTestTicker.SINGLETON.tick();
+         }
+@@ -1152,6 +_,9 @@
+     }
+ 
+     public void forceGameTimeSynchronization() {
++        if (this.overworld() == null) {
++            return; // Neo: Our ephemeral JUnit server has no overworld
++        }
+         ProfilerFiller profiler = Profiler.get();
+         profiler.push("timeSync");
+         this.playerList.broadcastAll(new ClientboundSetTimePacket(this.overworld().getGameTime(), Map.of()));
+@@ -1205,7 +_,7 @@
+     }
+ 
+     public String getServerModName() {
+-        return "vanilla";
++        return net.neoforged.neoforge.internal.BrandingControl.getServerBranding();
+     }
+ 
+     public ServerClockManager clockManager() {
+@@ -1513,9 +_,9 @@
+ 
+     public CompletableFuture<Void> reloadResources(Collection<String> packsToEnable) {
+         CompletableFuture<Void> result = CompletableFuture.<ImmutableList>supplyAsync(
+-                () -> packsToEnable.stream()
+-                    .map(this.packRepository::getPack)
+-                    .filter(Objects::nonNull)
++                () -> this.packRepository
++                    .rebuildSelected(packsToEnable)
++                    .stream()
+                     .flatMap(Pack::open)
+                     .collect(ImmutableList.toImmutableList()),
+                 this
+@@ -1554,6 +_,8 @@
+                 this.getPlayerList().reloadResources();
+                 this.functionManager.replaceLibrary(this.resources.managers.getFunctionLibrary());
+                 this.structureTemplateManager.onResourceManagerReload(this.resources.resourceManager);
++                // Neo: Fix newly added/modified commands not being sent to the client when commands reload.
++                this.getPlayerList().getPlayers().forEach(this.getPlayerList()::sendPlayerPermissionLevel);
+             }, this);
+         if (this.isSameThread()) {
+             this.managedBlock(result::isDone);
+@@ -1569,8 +_,10 @@
+         FeatureFlagSet forcedFeatures = initMode ? FeatureFlagSet.of() : initialDataConfig.enabledFeatures();
+         FeatureFlagSet allowedFeatures = initMode ? FeatureFlags.REGISTRY.allFlags() : initialDataConfig.enabledFeatures();
+         packRepository.reload();
++        DataPackConfig.DEFAULT.addModPacks(net.neoforged.neoforge.common.CommonHooks.getModDataPacks());
++        dataPackConfig.addModPacks(net.neoforged.neoforge.common.CommonHooks.getModDataPacks());
+         if (safeMode) {
+-            return configureRepositoryWithSelection(packRepository, List.of("vanilla"), forcedFeatures, false);
++            return configureRepositoryWithSelection(packRepository, net.neoforged.neoforge.common.CommonHooks.getModDataPacksWithVanilla(), forcedFeatures, false);
+         }
+ 
+         Set<String> selected = new LinkedHashSet<>();
+@@ -1617,6 +_,8 @@
+             selected.add("vanilla");
+         }
+ 
++        net.neoforged.neoforge.resource.ResourcePackLoader.reorderNewlyDiscoveredPacks(selected, dataPackConfig.getEnabled(), packRepository);
++
+         return configureRepositoryWithSelection(packRepository, selected, forcedFeatures, true);
+     }
+ 
+@@ -2065,6 +_,8 @@
+         return true;
+     }
+ 
++    /// @deprecated Neo: Use [#handleCustomClickAction(Identifier, Optional, ServerPlayer, GameProfile)] instead
++    @Deprecated
+     public void handleCustomClickAction(Identifier id, Optional<Tag> payload) {
+         LOGGER.debug("Received custom click action {} with payload {}", id, payload.orElse(null));
+     }
+@@ -2124,6 +_,9 @@
+         } else if (rule == GameRules.ADVANCE_TIME) {
+             this.getPlayerList().broadcastAll(this.clockManager().createFullSyncPacket());
+         }
++
++        // Neo: Allow mods to react to game rule state changes
++        net.neoforged.neoforge.event.EventHooks.onGameRuleChanged(this, rule, value);
+     }
+ 
+     @Deprecated
+@@ -2223,6 +_,21 @@
+ 
+     public ServerDebugSubscribers debugSubscribers() {
+         return this.debugSubscribers;
++    }
++
++    /// Neo: {@return the current reloadable resources of this server}
++    public MinecraftServer.ReloadableResources getServerResources() {
++        return this.resources;
++    }
++
++    @Override
++    public net.neoforged.neoforge.attachment.SessionData getSessionData() {
++        return this.sessionData;
++    }
++
++    /// Neo: {@return the tick time of the given dimension over the last 100 ticks}
++    public long @Nullable[] getTickTime(ResourceKey<Level> dimension) {
++        return this.perDimensionTickTimes.get(dimension);
+     }
+ 
+     public enum MultiplayerScope {

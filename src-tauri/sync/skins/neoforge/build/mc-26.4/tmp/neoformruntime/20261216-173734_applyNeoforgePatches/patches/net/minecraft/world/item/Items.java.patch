@@ -1,0 +1,22 @@
+--- a/net/minecraft/world/item/Items.java
++++ b/net/minecraft/world/item/Items.java
+@@ -3035,7 +_,8 @@
+     }
+ 
+     private static Item registerBlock(BlockItemId id, Block block, Block... alternatives) {
+-        Item item = registerBlock(id, block);
++        // Neo: capture alternatives for re-registration via BlockItem#registerBlocks() in registry add callback
++        Item item = registerBlock(id, block, (b, p) -> new net.neoforged.neoforge.internal.BlockItemWithAlternatives(b, alternatives, p));
+ 
+         for (Block alternative : alternatives) {
+             Item.BY_BLOCK.put(alternative, item);
+@@ -3045,7 +_,8 @@
+     }
+ 
+     private static Item registerBlock(BlockItemId id, Block block, Item.Properties properties, Block... alternatives) {
+-        Item item = registerBlock(id, block, properties);
++        // Neo: capture alternatives for re-registration via BlockItem#registerBlocks() in registry add callback
++        Item item = registerBlock(id, block, (b, p) -> new net.neoforged.neoforge.internal.BlockItemWithAlternatives(b, alternatives, p), properties);
+ 
+         for (Block alternative : alternatives) {
+             Item.BY_BLOCK.put(alternative, item);

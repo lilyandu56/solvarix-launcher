@@ -1,0 +1,100 @@
+--- a/net/minecraft/client/Camera.java
++++ b/net/minecraft/client/Camera.java
+@@ -55,6 +_,8 @@
+     private final Vector3f left = new Vector3f(LEFT);
+     private float xRot;
+     private float yRot;
++    /// Neo: holds the roll component of the camera rotation
++    private float roll;
+     private final Quaternionf rotation = new Quaternionf();
+     private boolean detached;
+     private float eyeHeight;
+@@ -144,6 +_,9 @@
+             cameraState.entityRenderState.hurtTime = livingEntity.hurtTime - cameraState.cameraEntityPartialTicks;
+             cameraState.entityRenderState.deathTime = livingEntity.deathTime + cameraState.cameraEntityPartialTicks;
+             cameraState.entityRenderState.hurtDuration = livingEntity.hurtDuration;
++            // Neo: Prevent screen shake if the damage type is tagged as "neoforge:no_flinch"
++            var lastDamage = livingEntity.getLastDamageSource();
++            cameraState.entityRenderState.preventFlinch = lastDamage != null && lastDamage.is(net.neoforged.neoforge.common.Tags.DamageTypes.NO_FLINCH);
+         } else {
+             cameraState.entityRenderState.isLiving = false;
+             cameraState.entityRenderState.isSleeping = false;
+@@ -251,6 +_,7 @@
+             fov *= Mth.lerp(effectScale, 1.0F, 0.85714287F);
+         }
+ 
++        fov = net.neoforged.neoforge.client.ClientHooks.getFieldOfView(this.minecraft.gameRenderer, this, partialTicks, fov);
+         return fov;
+     }
+ 
+@@ -266,7 +_,10 @@
+             this.setRotation(this.entity.getViewYRot(partialTicks), this.entity.getViewXRot(partialTicks));
+             this.setPosition(behavior.getCartLerpPosition(partialTicks).add(positionOffset));
+         } else {
+-            this.setRotation(this.entity.getViewYRot(partialTicks), this.entity.getViewXRot(partialTicks));
++            var cameraSetup = net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.client.event.ViewportEvent.ComputeCameraAngles(
++                    this, partialTicks, entity.getViewYRot(partialTicks), entity.getViewXRot(partialTicks), 0)
++            );
++            this.setRotation(cameraSetup.getYaw(), cameraSetup.getPitch(), cameraSetup.getRoll());
+             this.setPosition(
+                 Mth.lerp(partialTicks, this.entity.xo, this.entity.getX()),
+                 Mth.lerp(partialTicks, this.entity.yo, this.entity.getY()) + Mth.lerp(partialTicks, this.eyeHeightOld, this.eyeHeight),
+@@ -277,7 +_,8 @@
+         this.detached = !this.minecraft.options.getCameraType().isFirstPerson();
+         if (this.detached) {
+             if (this.minecraft.options.getCameraType().isMirrored()) {
+-                this.setRotation(this.yRot + 180.0F, -this.xRot);
++                // Neo: add support for roll
++                this.setRotation(this.yRot + 180.0F, -this.xRot, -this.roll);
+             }
+ 
+             float cameraDistance = 4.0F;
+@@ -294,7 +_,7 @@
+                 mountDistance = (float)mount.getAttributeValue(Attributes.CAMERA_DISTANCE);
+             }
+ 
+-            this.move(-this.getMaxZoom(Math.max(cameraScale * cameraDistance, mountScale * mountDistance)), 0.0F, 0.0F);
++            this.move(-this.getMaxZoom(net.neoforged.neoforge.client.ClientHooks.getDetachedCameraDistance(this, this.minecraft.options.getCameraType().isMirrored(), cameraDistance, cameraScale, mountScale, mountDistance)), 0.0F, 0.0F);
+         } else if (this.entity instanceof LivingEntity && ((LivingEntity)this.entity).isSleeping()) {
+             Direction bedOrientation = ((LivingEntity)this.entity).getBedOrientation();
+             this.setRotation(bedOrientation != null ? bedOrientation.toYRot() - 180.0F : 0.0F, 0.0F);
+@@ -349,10 +_,18 @@
+         this.setPosition(new Vec3(this.position.x + offset.x, this.position.y + offset.y, this.position.z + offset.z));
+     }
+ 
++    /// @deprecated Neo: use [#setRotation(float, float, float)] instead
++    @Deprecated
+     protected void setRotation(float yRot, float xRot) {
++        this.setRotation(yRot, xRot, 0F);
++    }
++
++    /// Neo: add support for roll
++    protected void setRotation(float yRot, float xRot, float roll) {
+         this.xRot = xRot;
+         this.yRot = yRot;
+-        this.rotation.rotationYXZ((float) Math.PI - yRot * (float) (Math.PI / 180.0), -xRot * (float) (Math.PI / 180.0), 0.0F);
++        this.roll = roll;
++        this.rotation.rotationYXZ((float) Math.PI - yRot * (float) (Math.PI / 180.0), -xRot * (float) (Math.PI / 180.0), -roll * (float) (Math.PI / 180.0));
+         FORWARDS.rotate(this.rotation, this.forwards);
+         UP.rotate(this.rotation, this.up);
+         LEFT.rotate(this.rotation, this.left);
+@@ -509,6 +_,19 @@
+ 
+     public void disablePanoramicMode() {
+         this.isPanoramicMode = false;
++    }
++
++    /// Neo: {@return the roll component of the camera rotation}
++    public float getRoll() {
++        return this.roll;
++    }
++
++    /// Neo: {@return the blockstate of the block the camera is in}
++    public BlockState getBlockAtCamera() {
++        if (!this.initialized) {
++            return Blocks.AIR.defaultBlockState();
++        }
++        return this.level.getBlockState(this.blockPosition).getStateAtViewpoint(this.level, this.blockPosition, this.position);
+     }
+ 
+     public static class NearPlane {

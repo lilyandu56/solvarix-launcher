@@ -1,0 +1,453 @@
+--- a/net/minecraft/client/gui/Hud.java
++++ b/net/minecraft/client/gui/Hud.java
+@@ -85,6 +_,10 @@
+ import net.neoforged.api.distmarker.OnlyIn;
+ import org.jspecify.annotations.Nullable;
+ 
++import net.neoforged.fml.common.asm.enumextension.IExtensibleEnum;
++// Neo: Exceptionally add a static wildcard import to make the patch bearable, and comments to avoid the detection by Immaculate rules.
++/* space for import change */ import static net.neoforged.neoforge.client.gui.VanillaHudLayers.* /* space for wildcard import */;
++
+ @OnlyIn(Dist.CLIENT)
+ public class Hud implements Renderable, Updatable {
+     private static final Identifier CROSSHAIR_SPRITE = Identifier.withDefaultNamespace("hud/crosshair");
+@@ -179,6 +_,11 @@
+     private Pair<Hud.ContextualInfo, ContextualBar> contextualInfoBar = Pair.of(Hud.ContextualInfo.EMPTY, ContextualBar.EMPTY);
+     private final Map<Hud.ContextualInfo, Supplier<ContextualBar>> contextualInfoBars;
+     private float scopeScale;
++    private final net.neoforged.neoforge.client.gui.HudLayerManager layerManager = new net.neoforged.neoforge.client.gui.HudLayerManager();
++    /// Neo: This variable controls the height of overlays on the left of the hotbar (e.g. health, armor).
++    public int leftHeight;
++    /// Neo: This variable controls the height of overlays on the right of the hotbar (e.g. food, vehicle health, air).
++    public int rightHeight;
+ 
+     public Hud(Minecraft minecraft) {
+         this.minecraft = minecraft;
+@@ -199,6 +_,8 @@
+             () -> new JumpableVehicleBar(minecraft)
+         );
+         this.resetTitleTimes();
++        // Neo: register vanilla HUD elements
++        this.registerVanillaLayers();
+     }
+ 
+     public void registerReloadListeners(ReloadableResourceManager resourceManager) {
+@@ -233,28 +_,49 @@
+     public void extractRenderState(GuiGraphicsExtractor graphics) {
+         this.minecraft.gameRenderer.gameRenderState().guiRenderState.isHudHidden = this.isHidden;
+         if (!(this.minecraft.gui.screen() instanceof LevelLoadingScreen)) {
+-            if (!this.isHidden) {
+-                this.extractCameraOverlays(graphics);
+-                this.extractCrosshair(graphics);
+-                graphics.nextStratum();
+-                this.extractHotbarAndDecorations(graphics);
+-                this.extractEffects(graphics);
+-                this.extractBossOverlay(graphics);
+-            }
+-
+-            this.extractSleepOverlay(graphics);
+-            if (!this.isHidden) {
+-                this.extractDemoOverlay(graphics);
+-                this.extractScoreboardSidebar(graphics);
+-                this.extractOverlayMessage(graphics);
+-                this.extractTitle(graphics);
+-                this.extractChat(graphics);
+-                this.tabList.extractRenderState(graphics);
++            // Neo: render HUD via GuiLayerManager
++            this.leftHeight = 39;
++            this.rightHeight = 39;
++            this.updateContextualBarRenderer();
++            this.layerManager.render(graphics);
++        }
++    }
++
++    /// Neo: register vanilla HUD elements
++    private void registerVanillaLayers() {
++        java.util.function.BooleanSupplier hudVisible = () -> !this.isHidden;
++        java.util.function.BooleanSupplier survivalVisible = () -> this.minecraft.gameMode.canHurtPlayer() && hudVisible.getAsBoolean();
++
++        this.layerManager.add(CAMERA_OVERLAYS, this::extractCameraOverlays, hudVisible);
++        this.layerManager.add(CROSSHAIR, this::extractCrosshair, hudVisible);
++        this.layerManager.add(AFTER_CAMERA_DECORATIONS, GuiGraphicsExtractor::nextStratum, hudVisible);
++        this.layerManager.add(PLAYER_HEALTH, this::extractHealthLevel, survivalVisible);
++        this.layerManager.add(ARMOR_LEVEL, this::extractArmorLevel, survivalVisible);
++        this.layerManager.add(FOOD_LEVEL, this::extractFoodLevel, survivalVisible);
++        this.layerManager.add(AIR_LEVEL, this::extractAirLevel, survivalVisible);
++        this.layerManager.add(VEHICLE_HEALTH, this::extractVehicleHealth, hudVisible);
++        this.layerManager.add(CONTEXTUAL_INFO_BAR_BACKGROUND, this::extractContextualInfoBarBackground, hudVisible);
++        this.layerManager.add(EXPERIENCE_LEVEL, this::extractExperienceLevel, hudVisible);
++        this.layerManager.add(CONTEXTUAL_INFO_BAR, this::extractContextualInfoBar, hudVisible);
++        this.layerManager.add(HOTBAR, this::extractHotbar, hudVisible);
++        this.layerManager.add(SELECTED_ITEM_NAME, this::maybeExtractSelectedItemName, hudVisible);
++        this.layerManager.add(SPECTATOR_TOOLTIP, this::maybeExtractSpectatorTooltip, hudVisible);
++        this.layerManager.add(EFFECTS, this::extractEffects, hudVisible);
++        this.layerManager.add(BOSS_OVERLAY, this::extractBossOverlay, hudVisible);
++        this.layerManager.add(SLEEP_OVERLAY, this::extractSleepOverlay);
++        this.layerManager.add(DEMO_OVERLAY, this::extractDemoOverlay, hudVisible);
++        this.layerManager.add(SCOREBOARD_SIDEBAR, this::extractScoreboardSidebar, hudVisible);
++        this.layerManager.add(OVERLAY_MESSAGE, this::extractOverlayMessage, hudVisible);
++        this.layerManager.add(TITLE, this::extractTitle, hudVisible);
++        this.layerManager.add(CHAT, this::extractChat, hudVisible);
++        this.layerManager.add(TAB_LIST, this.tabList::extractRenderState, hudVisible);
++        this.layerManager.add(SUBTITLE_OVERLAY, graphics -> {
++            if (!this.isHidden) {
+                 this.extractSubtitleOverlay(graphics, this.minecraft.gui.screen() == null || this.minecraft.gui.screen().isInGameUi());
+             } else if (this.minecraft.gui.screen() != null && this.minecraft.gui.screen().isInGameUi()) {
+                 this.extractSubtitleOverlay(graphics, true);
+             }
+-        }
++        });
+     }
+ 
+     private void extractBossOverlay(GuiGraphicsExtractor graphics) {
+@@ -294,8 +_,13 @@
+                 for (EquipmentSlot slot : EquipmentSlot.values()) {
+                     ItemStack item = player.getItemBySlot(slot);
+                     Equippable equippable = item.get(DataComponents.EQUIPPABLE);
+-                    if (equippable != null && equippable.slot() == slot && equippable.cameraOverlay().isPresent()) {
++                    // Neo: allow custom overlay rendering on equippables without a static camera overlay
++                    if (equippable != null && equippable.slot() == slot) {
++                        if (equippable.cameraOverlay().isPresent()) {
+                         this.extractTextureOverlay(graphics, equippable.cameraOverlay().get().withPath(p -> "textures/" + p + ".png"), 1.0F);
++                        }
++
++                        net.neoforged.neoforge.client.extensions.common.IClientItemExtensions.of(item).renderFirstPersonOverlay(item, slot, player, graphics);
+                     }
+                 }
+             }
+@@ -348,7 +_,11 @@
+             if (alpha > 0) {
+                 graphics.nextStratum();
+                 graphics.pose().pushMatrix();
+-                graphics.pose().translate(graphics.guiWidth() / 2, graphics.guiHeight() - 68);
++                // Neo: Include a shift based on the bar height plus the difference between the height that renderSelectedItemName
++                // renders at (59) and the height that the overlay/status bar renders at (68) by default
++                int yShift = Math.max(this.leftHeight, this.rightHeight) + (68 - 59);
++                // Neo: If y shift is less than the default y level, just render it at the base y level
++                graphics.pose().translate(graphics.guiWidth() / 2, graphics.guiHeight() - Math.max(yShift, 68));
+                 int color;
+                 if (this.animateOverlayMessageColor) {
+                     color = Mth.hsvToArgb(t / 50.0F, 0.7F, 0.6F, alpha);
+@@ -408,8 +_,17 @@
+ 
+     private void extractChat(GuiGraphicsExtractor graphics) {
+         if (this.minecraft.player != null && !this.chat.isChatFocused()) {
++            // Neo: Allow customizing position of chat component
++            var chatBottomMargin = 40; // See ChatComponent#BOTTOM_MARGIN (used in translate calls in ChatComponent#render)
++            var event = net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(
++                    new net.neoforged.neoforge.client.event.CustomizeHudOverlayEvent.Chat(this.minecraft.getWindow(), graphics, 0, graphics.guiHeight() - chatBottomMargin)
++            );
++            // Neo: The event is given the absolute Y position; account for chat component's own offsetting here
++            graphics.pose().pushMatrix();
++            graphics.pose().translate(event.getPosX(), (event.getPosY() - graphics.guiHeight() + chatBottomMargin) / (float) this.chat.getScale());
+             graphics.nextStratum();
+             this.chat.extractRenderState(graphics, this.getFont(), this.tickCount, ChatComponent.DisplayMode.BACKGROUND, false);
++            graphics.pose().popMatrix();
+         }
+     }
+ 
+@@ -490,6 +_,10 @@
+             int harmfulCount = 0;
+ 
+             for (MobEffectInstance instance : Ordering.natural().reverse().sortedCopy(activeEffects)) {
++                var renderer = net.neoforged.neoforge.client.extensions.common.IClientMobEffectExtensions.of(instance);
++                if (!renderer.isVisibleInGui(instance)) {
++                    continue;
++                }
+                 Holder<MobEffect> effect = instance.getEffect();
+                 if (instance.showIcon()) {
+                     int x = graphics.guiWidth();
+@@ -521,6 +_,10 @@
+                         }
+                     }
+ 
++                    // Neo: let the effect control its HUD icon rendering
++                    if (renderer.extractHudIcon(instance, this, graphics, x + 3, y + 3, 18, 18, ARGB.white(alpha))) {
++                        continue;
++                    }
+                     graphics.blitSprite(GuiPipeline.TEXTURED, getMobEffectSprite(effect), x + 3, y + 3, 18, 18, ARGB.white(alpha));
+                 }
+             }
+@@ -531,31 +_,54 @@
+         return effect.unwrapKey().map(ResourceKey::identifier).map(id -> id.withPrefix("mob_effect/")).orElseGet(MissingTextureAtlasSprite::getLocation);
+     }
+ 
+-    private void extractHotbarAndDecorations(GuiGraphicsExtractor graphics) {
+-        if (this.minecraft.gameMode.canHurtPlayer()) {
+-            this.extractPlayerHealth(graphics);
+-        }
+-
+-        this.extractVehicleHealth(graphics);
++    /// Neo: Wrap in a method to call it when re-rendering
++    private void updateContextualBarRenderer() {
+         Hud.ContextualInfo nextContextualInfo = this.nextContextualInfoState();
+         if (nextContextualInfo != this.contextualInfoBar.getFirst()) {
+             this.contextualInfoBar = Pair.of(nextContextualInfo, this.contextualInfoBars.get(nextContextualInfo).get());
+         }
++    }
+ 
++    /// Neo: Split off into separate method to wrap in a layer
++    private void extractContextualInfoBarBackground(GuiGraphicsExtractor graphics) {
+         this.contextualInfoBar.getSecond().extractBackground(graphics);
++    }
++
++    /// Neo: Split off into separate method to wrap in a layer
++    private void extractExperienceLevel(GuiGraphicsExtractor graphics) {
+         if (this.minecraft.gameMode.hasExperience() && this.minecraft.player.experienceLevel > 0) {
+             ContextualBar.extractExperienceLevel(graphics, this.minecraft.font, this.minecraft.player.experienceLevel);
+         }
++    }
+ 
++    /// Neo: Split off into separate method to wrap in a layer
++    private void extractContextualInfoBar(GuiGraphicsExtractor graphics) {
+         this.contextualInfoBar.getSecond().extractRenderState(graphics);
++    }
++
++    /// Neo: Split off into separate method to wrap in a layer
++    private void extractHotbar(GuiGraphicsExtractor graphics) {
+         if (this.minecraft.gameMode.getPlayerMode() == GameType.SPECTATOR) {
+-            this.spectatorGui.extractRenderState(graphics);
++            this.spectatorGui.extractHotbar(graphics);
+         } else {
+             this.extractItemHotbar(graphics);
++        }
++    }
++
++    /// Neo: Split off into separate method to wrap in a layer
++    private void maybeExtractSelectedItemName(GuiGraphicsExtractor graphics) {
++        if (this.minecraft.gameMode.getPlayerMode() != GameType.SPECTATOR) {
+             this.extractSelectedItemName(graphics);
+         }
+     }
+ 
++    /// Neo: Split off into separate method to wrap in a layer
++    private void maybeExtractSpectatorTooltip(GuiGraphicsExtractor graphics) {
++        if (this.minecraft.gameMode.getPlayerMode() == GameType.SPECTATOR) {
++            this.spectatorGui.extractAction(graphics);
++        }
++    }
++
+     private void extractItemHotbar(GuiGraphicsExtractor graphics) {
+         Player player = this.getCameraPlayer();
+         if (player != null) {
+@@ -618,15 +_,24 @@
+     }
+ 
+     private void extractSelectedItemName(GuiGraphicsExtractor graphics) {
++        this.extractSelectedItemName(graphics, 0);
++    }
++
++    /// Neo: overload of [#extractSelectedItemName(GuiGraphicsExtractor, int)] with support for dynamic Y offset
++    private void extractSelectedItemName(GuiGraphicsExtractor graphics, int yShift) {
+         if (this.toolHighlightTimer > 0 && !this.lastToolHighlight.isEmpty()) {
+-            MutableComponent str = Component.empty().append(this.lastToolHighlight.getHoverName()).withStyle(this.lastToolHighlight.getRarity().color());
++            // Neo: allow custom rarities to apply style modifications other than color
++            MutableComponent str = Component.empty().append(this.lastToolHighlight.getHoverName()).withStyle(this.lastToolHighlight.getRarity().getStyleModifier());
+             if (this.lastToolHighlight.has(DataComponents.CUSTOM_NAME)) {
+                 str.withStyle(ChatFormatting.ITALIC);
+             }
+ 
+-            int strWidth = this.getFont().width(str);
++            // Neo: allow items to override their item selection display name
++            Component highlightTip = this.lastToolHighlight.getHighlightTip(str);
++            int strWidth = this.getFont().width(highlightTip);
+             int x = (graphics.guiWidth() - strWidth) / 2;
+-            int y = graphics.guiHeight() - 59;
++            // Neo: take dynamic Y offset into account
++            int y = graphics.guiHeight() - Math.max(yShift, 59);
+             if (!this.minecraft.gameMode.canHurtPlayer()) {
+                 y += 14;
+             }
+@@ -637,7 +_,7 @@
+             }
+ 
+             if (alpha > 0) {
+-                graphics.textWithBackdrop(this.getFont(), str, x, y, strWidth, ARGB.white(alpha));
++                graphics.textWithBackdrop(this.getFont(), highlightTip, x, y, strWidth, ARGB.white(alpha));
+             }
+         }
+     }
+@@ -754,7 +_,17 @@
+         return (int)Math.ceil(hearts / 10.0);
+     }
+ 
++    /// @deprecated Neo: split up into different layers
++    @Deprecated
+     private void extractPlayerHealth(GuiGraphicsExtractor graphics) {
++        this.extractHealthLevel(graphics);
++        this.extractArmorLevel(graphics);
++        this.extractFoodLevel(graphics);
++        this.extractAirLevel(graphics);
++    }
++
++    /// Neo: extracted from [#extractPlayerHealth(GuiGraphicsExtractor)] to put player health into a separate HUD layer
++    private void extractHealthLevel(GuiGraphicsExtractor graphics) {
+         Player player = this.getCameraPlayer();
+         if (player != null) {
+             int currentHealth = Mth.ceil(player.getHealth());
+@@ -763,33 +_,72 @@
+             this.healthExtractionRandom.setSeed(this.tickCount * 312871);
+             int xLeft = graphics.guiWidth() / 2 - 91;
+             int xRight = graphics.guiWidth() / 2 + 91;
+-            int yLineBase = graphics.guiHeight() - 39;
++            // Neo: take height of the left "bar stack" into account
++            int yLineBase = graphics.guiHeight() - this.leftHeight;
+             float maxHealth = Math.max((float)player.getAttributeValue(Attributes.MAX_HEALTH), Math.max(oldHealth, currentHealth));
+             int totalAbsorption = Mth.ceil(player.getAbsorptionAmount());
+             int numHealthRows = Mth.ceil((maxHealth + totalAbsorption) / 2.0F / 10.0F);
+             int healthRowHeight = Math.max(10 - (numHealthRows - 2), 3);
+             int yLineAir = yLineBase - 10;
++            // Neo: adjust height of the left "bar stack"
++            this.leftHeight += (numHealthRows - 1) * healthRowHeight + 10;
+             int heartOffsetIndex = -1;
+             if (player.hasEffect(MobEffects.REGENERATION)) {
+                 heartOffsetIndex = this.tickCount % Mth.ceil(maxHealth + 5.0F);
+             }
+ 
+-            Profiler.get().push("armor");
+-            extractArmor(graphics, player, yLineBase, numHealthRows, healthRowHeight, xLeft);
+-            Profiler.get().popPush("health");
++            Profiler.get().push("health");
+             this.extractHearts(
+                 graphics, player, xLeft, yLineBase, healthRowHeight, heartOffsetIndex, maxHealth, currentHealth, oldHealth, totalAbsorption, blink
+             );
++            Profiler.get().pop();
++        }
++    }
++
++    /// Neo: extracted from [#extractPlayerHealth(GuiGraphicsExtractor)] to put armor into a separate HUD layer
++    private void extractArmorLevel(GuiGraphicsExtractor graphics) {
++        Player player = this.getCameraPlayer();
++        if (player != null) {
++            int xLeft = graphics.guiWidth() / 2 - 91;
++            Profiler.get().push("armor");
++            // Neo: take height of the left "bar stack" into account
++            extractArmor(graphics, player, graphics.guiHeight() - this.leftHeight + 10, 1, 0, xLeft);
++            Profiler.get().pop();
++            if (player.getArmorValue() > 0) {
++                // Neo: adjust height of the left "bar stack"
++                this.leftHeight += 10;
++            }
++        }
++    }
++
++    /// Neo: extracted from [#extractPlayerHealth(GuiGraphicsExtractor)] to put food into a separate HUD layer
++    private void extractFoodLevel(GuiGraphicsExtractor graphics) {
++        Player player = this.getCameraPlayer();
++        if (player != null) {
+             LivingEntity vehicleWithHearts = this.getPlayerVehicleWithHealth();
+             int vehicleHearts = this.getVehicleMaxHearts(vehicleWithHearts);
+             if (vehicleHearts == 0) {
+-                Profiler.get().popPush("food");
++                Profiler.get().push("food");
++                int xRight = graphics.guiWidth() / 2 + 91;
++                // Neo: take height of the "left bar" stack into account
++                int yLineBase = graphics.guiHeight() - this.rightHeight;
+                 this.extractFood(graphics, player, yLineBase, xRight);
+-                yLineAir -= 10;
++                // Neo: adjust height of the right "bar stack"
++                this.rightHeight += 10;
++                Profiler.get().pop();
+             }
++        }
++    }
+ 
+-            Profiler.get().popPush("air");
+-            this.extractAirBubbles(graphics, player, vehicleHearts, yLineAir, xRight);
++    /// Neo: extracted from [#extractPlayerHealth(GuiGraphicsExtractor)] to put air into a separate HUD layer
++    private void extractAirLevel(GuiGraphicsExtractor graphics) {
++        Player player = this.getCameraPlayer();
++        if (player != null) {
++            int xRight = graphics.guiWidth() / 2 + 91;
++            // Neo: take height of the right "bar stack" into account
++            int yLineAir = graphics.guiHeight() - this.rightHeight;
++            Profiler.get().push("air");
++            this.extractAirBubbles(graphics, player, 10, yLineAir, xRight);
+             Profiler.get().pop();
+         }
+     }
+@@ -878,7 +_,8 @@
+     private void extractAirBubbles(GuiGraphicsExtractor graphics, Player player, int vehicleHearts, int yLineAir, int xRight) {
+         int maxAirSupplyTicks = player.getMaxAirSupply();
+         int currentAirSupplyTicks = Math.clamp(player.getAirSupply(), 0, maxAirSupplyTicks);
+-        boolean isUnderWater = player.isEyeInFluid(FluidTags.WATER);
++        // Neo: take non-water drowning fluids into account
++        boolean isUnderWater = player.isEyeInFluidMatching(player, (e, fluid, _) -> !e.canBreatheUnderFluid(fluid.value()));
+         if (isUnderWater || currentAirSupplyTicks < maxAirSupplyTicks) {
+             yLineAir = this.getAirBubbleYLine(vehicleHearts, yLineAir);
+             int fullAirBubbles = getCurrentAirSupplyBubble(currentAirSupplyTicks, maxAirSupplyTicks, -2);
+@@ -902,6 +_,9 @@
+                     graphics.blitSprite(GuiPipeline.TEXTURED, AIR_EMPTY_SPRITE, airBubbleXPos, yLineAir + wobbleYOffset, 9, 9);
+                 }
+             }
++
++            // Neo: adjust height of the left "bar stack"
++            this.rightHeight += 10;
+         }
+     }
+ 
+@@ -969,7 +_,7 @@
+             if (hearts != 0) {
+                 int currentHealth = (int)Math.ceil(vehicleWithHearts.getHealth());
+                 Profiler.get().popPush("mountHealth");
+-                int yLine1 = graphics.guiHeight() - 39;
++                int yLine1 = graphics.guiHeight() - this.rightHeight;
+                 int xRight = graphics.guiWidth() / 2 + 91;
+                 int yo = yLine1;
+ 
+@@ -990,6 +_,7 @@
+                     }
+ 
+                     yo -= 10;
++                    this.rightHeight += 10;
+                 }
+             }
+         }
+@@ -1012,7 +_,9 @@
+         int top = (graphics.guiHeight() - height) / 2;
+         int right = left + width;
+         int bottom = top + height;
+-        graphics.blit(GuiPipeline.TEXTURED, SPYGLASS_SCOPE_LOCATION, left, top, 0.0F, 0.0F, width, height, width, height);
++        ItemStack useItem = this.minecraft.player.getUseItem();
++        var clientItemExtensions = net.neoforged.neoforge.client.extensions.common.IClientItemExtensions.of(useItem);
++        graphics.blit(GuiPipeline.TEXTURED, clientItemExtensions.getScopeOverlayTexture(useItem), left, top, 0.0F, 0.0F, width, height, width, height);
+         graphics.fill(GuiPipeline.DEFAULT, 0, bottom, graphics.guiWidth(), graphics.guiHeight(), -16777216);
+         graphics.fill(GuiPipeline.DEFAULT, 0, 0, graphics.guiWidth(), top, -16777216);
+         graphics.fill(GuiPipeline.DEFAULT, 0, top, left, bottom, -16777216);
+@@ -1162,6 +_,8 @@
+                 this.toolHighlightTimer = 0;
+             } else if (this.lastToolHighlight.isEmpty()
+                 || !selected.is(this.lastToolHighlight.getItem())
++                // Neo: allow items to override their item selection display name
++                || !selected.getHighlightTip(selected.getHoverName()).equals(this.lastToolHighlight.getHighlightTip(this.lastToolHighlight.getHoverName()))
+                 || !selected.getHoverName().equals(this.lastToolHighlight.getHoverName())) {
+                 this.toolHighlightTimer = (int)(40.0 * this.minecraft.options.notificationDisplayTime().get());
+             } else if (this.toolHighlightTimer > 0) {
+@@ -1344,7 +_,7 @@
+         JUMPABLE_VEHICLE;
+     }
+ 
+-    public enum HeartType {
++    public enum HeartType implements IExtensibleEnum {
+         CONTAINER(
+             Identifier.withDefaultNamespace("hud/heart/container"),
+             Identifier.withDefaultNamespace("hud/heart/container_blinking"),
+@@ -1461,7 +_,18 @@
+                 type = NORMAL;
+             }
+ 
++            type = net.neoforged.neoforge.client.ClientHooks.firePlayerHeartTypeEvent(player, type);
++
+             return type;
+         }
++
++        public static net.neoforged.fml.common.asm.enumextension.ExtensionInfo getExtensionInfo() {
++            return net.neoforged.fml.common.asm.enumextension.ExtensionInfo.nonExtended(Hud.HeartType.class);
++        }
++    }
++
++    @org.jetbrains.annotations.ApiStatus.Internal
++    public void initModdedOverlays() {
++        this.layerManager.initModdedLayers();
+     }
+ }

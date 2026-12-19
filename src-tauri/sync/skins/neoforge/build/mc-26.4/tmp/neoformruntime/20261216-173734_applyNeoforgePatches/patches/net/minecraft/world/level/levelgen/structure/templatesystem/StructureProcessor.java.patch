@@ -1,0 +1,15 @@
+--- a/net/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessor.java
++++ b/net/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessor.java
+@@ -7,7 +_,11 @@
+ import net.minecraft.world.level.ServerLevelAccessor;
+ import org.jspecify.annotations.Nullable;
+ 
+-public interface StructureProcessor {
++import net.neoforged.neoforge.common.extensions.StructureProcessorExtension;
++
++public interface StructureProcessor extends StructureProcessorExtension {
++    /// @deprecated Neo: Use [#processBlock(LevelReader, BlockPos, BlockPos, StructureTemplate.StructureBlockInfo, StructureTemplate.StructureBlockInfo, StructurePlaceSettings, StructureTemplate)] instead.
++    @Deprecated
+     default StructureTemplate.@Nullable StructureBlockInfo processBlock(
+         LevelReader level,
+         BlockPos targetPosition,

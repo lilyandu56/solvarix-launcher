@@ -1,0 +1,23 @@
+--- a/net/minecraft/world/level/block/VineBlock.java
++++ b/net/minecraft/world/level/block/VineBlock.java
+@@ -25,7 +_,9 @@
+ import net.minecraft.world.phys.shapes.VoxelShape;
+ import org.jspecify.annotations.Nullable;
+ 
+-public class VineBlock extends Block {
++import net.neoforged.neoforge.common.IShearable;
++
++public class VineBlock extends Block implements IShearable {
+     private static final int SEARCH_RADIUS = 4;
+     private static final int MAX_NEIGHBORS_TO_GROW = 4;
+     public static final BooleanProperty UP = PipeBlock.UP;
+@@ -171,7 +_,8 @@
+     @Override
+     protected void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+         if (level.getGameRules().get(GameRules.SPREAD_VINES)) {
+-            if (random.nextInt(4) == 0) {
++            // Neo: check area to prevent loading unloaded chunks
++            if (level.getRandom().nextInt(4) == 0 && level.isAreaLoaded(pos, 4)) {
+                 Direction testDirection = Direction.getRandom(random);
+                 BlockPos abovePos = pos.above();
+                 if (testDirection.getAxis().isHorizontal() && !state.getValue(getPropertyForFace(testDirection))) {

@@ -1,0 +1,78 @@
+--- a/net/minecraft/network/codec/ByteBufCodecs.java
++++ b/net/minecraft/network/codec/ByteBufCodecs.java
+@@ -629,7 +_,8 @@
+     }
+ 
+     static <V> StreamCodec.CodecOperation<RegistryFriendlyByteBuf, V, V> registryFriendlyLengthPrefixed(int maxSize) {
+-        return lengthPrefixed(maxSize, (parent, child) -> new RegistryFriendlyByteBuf(child, parent.registries(), parent.ids()));
++        // Neo: Forward parent's connection type to the newly-created buffer. Failing to do so results in packets getting filtered. See NeoForge#3711
++        return lengthPrefixed(maxSize, (parent, child) -> new RegistryFriendlyByteBuf(child, parent.registries(), parent.ids(), parent.getConnectionType()));
+     }
+ 
+     static <T> StreamCodec<ByteBuf, T> idMapper(IntFunction<T> byId, ToIntFunction<T> toId) {
+@@ -662,6 +_,7 @@
+         return new ByteBufCodecs.RegistryEntryStreamCodec<T>() {
+             @Override
+             protected IdMap<T> getRegistryOrThrow(IdMapProvider input) {
++                net.neoforged.neoforge.registries.RegistryManager.assertIsSyncedBuiltInRegistry(registryKey);
+                 return input.idMapOrThrow(registryKey);
+             }
+         };
+@@ -671,6 +_,7 @@
+         return new ByteBufCodecs.RegistryEntryStreamCodec<Holder<T>>() {
+             @Override
+             protected IdMap<Holder<T>> getRegistryOrThrow(IdMapProvider input) {
++                net.neoforged.neoforge.registries.RegistryManager.assertIsSyncedBuiltInRegistry(registryKey);
+                 return input.idHolderMapOrThrow(registryKey);
+             }
+         };
+@@ -683,6 +_,7 @@
+             private static final int DIRECT_HOLDER_ID = 0;
+ 
+             private IdMap<Holder<T>> getRegistryOrThrow(RegistryFriendlyByteBuf input) {
++                net.neoforged.neoforge.registries.RegistryManager.assertIsSyncedBuiltInRegistry(registryKey);
+                 return input.ids().idHolderMapOrThrow(registryKey);
+             }
+ 
+@@ -709,9 +_,25 @@
+         return new StreamCodec<RegistryFriendlyByteBuf, HolderSet<T>>() {
+             private static final int NAMED_SET = -1;
+             private final StreamCodec<RegistryFriendlyByteBuf, Holder<T>> holderCodec = ByteBufCodecs.holderRegistry(registryKey);
++            private final Map<net.neoforged.neoforge.registries.holdersets.HolderSetType, StreamCodec<RegistryFriendlyByteBuf, ? extends net.neoforged.neoforge.registries.holdersets.ICustomHolderSet<T>>> holderSetCodecs = new java.util.concurrent.ConcurrentHashMap<>();
++
++            private StreamCodec<RegistryFriendlyByteBuf, ? extends net.neoforged.neoforge.registries.holdersets.ICustomHolderSet<T>> holderSetCodec(net.neoforged.neoforge.registries.holdersets.HolderSetType type) {
++                return this.holderSetCodecs.computeIfAbsent(type, key -> key.makeStreamCodec(registryKey));
++            }
++
++            private <H extends net.neoforged.neoforge.registries.holdersets.ICustomHolderSet<T>> H cast(net.neoforged.neoforge.registries.holdersets.ICustomHolderSet<T> holderSet) {
++                return (H) holderSet;
++            }
+ 
+             public HolderSet<T> decode(RegistryFriendlyByteBuf input) {
+                 int count = VarInt.read(input) - 1;
++                // Neo: Co-opt negative VarInt values within the HolderSet codec as an HolderSetType id.
++                // Vanilla uses 0 for tag and [1, Integer.MAX_VALUE] for list size [0, Integer.MAX_VALUE - 1].
++                // So we may encode the registry id for custom holder set types in [Integer.MIN_VALUE + 1, -1] (local variable i must not be underflow).
++                // The registry id for custom holder set types is (-1 - network id), while local variable i is (network id - 1), so the registry id would be (-2 - i).
++                if (count < -1) {
++                    return this.holderSetCodec(net.neoforged.neoforge.registries.NeoForgeRegistries.HOLDER_SET_TYPES.byIdOrThrow(-2 - count)).decode(input);
++                }
+                 if (count == -1) {
+                     HolderGetter<T> registry = input.registries().lookupOrThrow(registryKey);
+                     return registry.get(TagKey.create(registryKey, Identifier.STREAM_CODEC.decode(input))).orElseThrow();
+@@ -727,6 +_,15 @@
+             }
+ 
+             public void encode(RegistryFriendlyByteBuf output, HolderSet<T> value) {
++                // Neo: Co-opt negative VarInt values within the HolderSet codec as an HolderSetType id.
++                // Vanilla uses 0 for tag and [1, Integer.MAX_VALUE] for list size [0, Integer.MAX_VALUE - 1] (local variable i in decode() must not be underflow).
++                // So we may encode the registry id for custom holder set types in [Integer.MIN_VALUE + 1, -1].
++                // The network id for custom holder set types is (-1 - registry id)
++                if (output.getConnectionType().isNeoForge() && value instanceof net.neoforged.neoforge.registries.holdersets.ICustomHolderSet<T> customHolderSet) {
++                    VarInt.write(output, -1 - net.neoforged.neoforge.registries.NeoForgeRegistries.HOLDER_SET_TYPES.getId(customHolderSet.type()));
++                    this.holderSetCodec(customHolderSet.type()).encode(output, cast(customHolderSet));
++                    return;
++                }
+                 Optional<TagKey<T>> key = value.unwrapKey();
+                 if (key.isPresent()) {
+                     VarInt.write(output, 0);

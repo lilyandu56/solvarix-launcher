@@ -1,0 +1,11 @@
+--- a/net/minecraft/world/entity/monster/creaking/CreakingAi.java
++++ b/net/minecraft/world/entity/monster/creaking/CreakingAi.java
+@@ -36,7 +_,7 @@
+     }
+ 
+     private static ActivityData<Creaking> initIdleActivity() {
+-        return ActivityData.create(
++        return ActivityData.<Creaking>create(
+             Activity.IDLE,
+             10,
+             ImmutableList.of(

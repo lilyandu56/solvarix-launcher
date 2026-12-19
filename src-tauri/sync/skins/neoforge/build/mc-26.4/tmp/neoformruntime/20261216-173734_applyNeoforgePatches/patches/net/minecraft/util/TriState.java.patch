@@ -1,0 +1,13 @@
+--- a/net/minecraft/util/TriState.java
++++ b/net/minecraft/util/TriState.java
+@@ -4,7 +_,9 @@
+ import com.mojang.serialization.Codec;
+ import java.util.function.Function;
+ 
+-public enum TriState implements StringRepresentable {
++import net.neoforged.neoforge.common.extensions.TriStateExtension;
++
++public enum TriState implements StringRepresentable, TriStateExtension {
+     TRUE("true"),
+     FALSE("false"),
+     DEFAULT("default");

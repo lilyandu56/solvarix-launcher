@@ -1,0 +1,35 @@
+--- a/net/minecraft/advancements/Advancement.java
++++ b/net/minecraft/advancements/Advancement.java
+@@ -23,6 +_,8 @@
+ import net.minecraft.world.item.ItemStackTemplate;
+ import net.minecraft.world.level.storage.loot.ValidationContextSource;
+ 
++import net.neoforged.neoforge.common.extensions.IAdvancementBuilderExtension;
++
+ public record Advancement(
+     Optional<Identifier> parent,
+     Optional<DisplayInfo> display,
+@@ -113,7 +_,7 @@
+         });
+     }
+ 
+-    public static class Builder {
++    public static class Builder implements IAdvancementBuilderExtension {
+         private Optional<Identifier> parent = Optional.empty();
+         private Optional<DisplayInfo> display = Optional.empty();
+         private AdvancementRewards rewards = AdvancementRewards.EMPTY;
+@@ -222,8 +_,13 @@
+         }
+ 
+         public AdvancementHolder save(BootstrapContext<Advancement> output, String name) {
++            return this.save(output, name, new net.neoforged.neoforge.common.conditions.ICondition[0]);
++        }
++
++        /// Neo: add support for NeoForge loading conditions
++        public AdvancementHolder save(BootstrapContext<Advancement> output, String name, net.neoforged.neoforge.common.conditions.ICondition... conditions) {
+             AdvancementHolder advancement = this.build(Identifier.parse(name));
+-            advancement.register(output);
++            advancement.register(output, conditions);
+             return advancement;
+         }
+     }

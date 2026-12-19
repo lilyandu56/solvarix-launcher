@@ -1,0 +1,34 @@
+--- a/net/minecraft/client/renderer/blockentity/ChestRenderer.java
++++ b/net/minecraft/client/renderer/blockentity/ChestRenderer.java
+@@ -80,6 +_,9 @@
+         if (state.type != ChestType.SINGLE) {
+             state.lightCoords = combineResult.apply(new BrightnessCombiner<>()).applyAsInt(state.lightCoords);
+         }
++
++        // Neo: allow modded chests to specify custom sprites
++        state.customSprite = this.getCustomSprite(blockEntity, state);
+     }
+ 
+     public void submit(ChestRenderState state, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, CameraRenderState camera) {
+@@ -88,7 +_,7 @@
+         float open = state.open;
+         open = 1.0F - open;
+         open = 1.0F - open * open * open;
+-        SpriteId spriteId = Sheets.chooseSprite(state.material, state.type);
++        SpriteId spriteId = state.customSprite != null ? state.customSprite : Sheets.chooseSprite(state.material, state.type);
+         ChestModel model = this.models.select(state.type);
+         submitNodeCollector.submitModel(model, open, poseStack, state.lightCoords, OverlayTexture.NO_OVERLAY, -1, spriteId, this.sprites, 0);
+         if (state.breakProgress != null) {
+@@ -124,5 +_,12 @@
+ 
+     private static Transformation createModelTransformation(Direction facing) {
+         return new Transformation(new Matrix4f().rotationAround(Axis.YP.rotationDegrees(-facing.toYRot()), 0.5F, 0.0F, 0.5F));
++    }
++
++    /// Neo: {@return a custom sprite to render the chest with}
++    /// Returning `null` falls back to the vanilla material selection.
++    @Nullable
++    protected SpriteId getCustomSprite(T blockEntity, ChestRenderState renderState) {
++        return null;
+     }
+ }

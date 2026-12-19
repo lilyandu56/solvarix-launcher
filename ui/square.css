@@ -1,0 +1,7 @@
+/* Style carré façon Minecraft : aucun arrondi nulle part dans le launcher */
+*, *::before, *::after {
+  border-radius: 0 !important;
+}
+img, canvas, video {
+  border-radius: 0 !important;
+}

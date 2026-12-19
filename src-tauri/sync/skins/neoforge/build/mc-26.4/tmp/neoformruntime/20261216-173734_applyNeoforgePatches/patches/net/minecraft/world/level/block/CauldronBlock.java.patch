@@ -1,0 +1,13 @@
+--- a/net/minecraft/world/level/block/CauldronBlock.java
++++ b/net/minecraft/world/level/block/CauldronBlock.java
+@@ -51,6 +_,10 @@
+ 
+     @Override
+     protected void receiveStalactiteDrip(BlockState state, Level level, BlockPos pos, Fluid fluid) {
++        // Neo: let the fluid control stalactite drips
++        if (fluid.handleCauldronDrip(fluid, level, pos)) {
++            return;
++        }
+         if (fluid == Fluids.WATER) {
+             BlockState newState = Blocks.WATER_CAULDRON.defaultBlockState();
+             level.setBlockAndUpdate(pos, newState);

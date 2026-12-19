@@ -1,0 +1,22 @@
+--- a/net/minecraft/client/renderer/block/FluidStateModelSet.java
++++ b/net/minecraft/client/renderer/block/FluidStateModelSet.java
+@@ -17,7 +_,8 @@
+         new Material(Identifier.withDefaultNamespace("block/water_still")),
+         new Material(Identifier.withDefaultNamespace("block/water_flow")),
+         new Material(Identifier.withDefaultNamespace("block/water_overlay")),
+-        BlockTintSources.water()
++        // Neo: replace tint source with one supporting fluidstates and fluidstacks
++        net.neoforged.neoforge.client.fluid.FluidTintSources.water()
+     );
+     private static final FluidModel.Unbaked LAVA_MODEL = new FluidModel.Unbaked(
+         new Material(Identifier.withDefaultNamespace("block/lava_still")), new Material(Identifier.withDefaultNamespace("block/lava_flow")), null, null
+@@ -31,7 +_,8 @@
+     }
+ 
+     public static Map<Fluid, FluidModel> bake(MaterialBaker materials) {
+-        return Map.of(Fluids.WATER, WATER_MODEL.bake(materials, () -> "Water"), Fluids.LAVA, LAVA_MODEL.bake(materials, () -> "Lava"));
++        Map<Fluid, FluidModel> models = Map.of(Fluids.WATER, WATER_MODEL.bake(materials, () -> "Water"), Fluids.LAVA, LAVA_MODEL.bake(materials, () -> "Lava"));
++        return net.neoforged.neoforge.client.ClientHooks.gatherFluidModels(models, materials);
+     }
+ 
+     public FluidModel get(FluidState state) {

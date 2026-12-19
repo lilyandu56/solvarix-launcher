@@ -1,0 +1,20 @@
+--- a/net/minecraft/client/renderer/special/SpecialModelRenderer.java
++++ b/net/minecraft/client/renderer/special/SpecialModelRenderer.java
+@@ -13,6 +_,8 @@
+ import org.joml.Vector3fc;
+ import org.jspecify.annotations.Nullable;
+ 
++import net.neoforged.neoforge.client.extensions.SpecialModelRendererBakingContextExtension;
++
+ @OnlyIn(Dist.CLIENT)
+ public interface SpecialModelRenderer<T> {
+     void submit(
+@@ -29,7 +_,7 @@
+ 
+     @Nullable T extractArgument(ItemStack stack);
+ 
+-    interface BakingContext {
++    interface BakingContext extends SpecialModelRendererBakingContextExtension {
+         EntityModelSet entityModelSet();
+ 
+         SpriteGetter sprites();

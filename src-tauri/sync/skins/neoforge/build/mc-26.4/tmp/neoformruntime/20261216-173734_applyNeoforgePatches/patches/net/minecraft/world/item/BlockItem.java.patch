@@ -1,0 +1,46 @@
+--- a/net/minecraft/world/item/BlockItem.java
++++ b/net/minecraft/world/item/BlockItem.java
+@@ -29,7 +_,9 @@
+ import net.minecraft.world.phys.shapes.CollisionContext;
+ import org.jspecify.annotations.Nullable;
+ 
+-public class BlockItem extends Item {
++import net.neoforged.neoforge.common.extensions.BlockItemExtension;
++
++public class BlockItem extends Item implements BlockItemExtension {
+     @Deprecated
+     private final Block block;
+ 
+@@ -88,13 +_,16 @@
+             updateCustomBlockEntityTag(level, player, pos, itemStack);
+             updateBlockEntityComponents(level, pos, itemStack);
+             placedState.getBlock().setPlacedBy(level, pos, placedState, player, itemStack);
++            // Neo: add post-placement callback on the block item
++            this.onBlockPlacedBy(updatedPlaceContext, level, pos, placedState, player, itemStack);
+             if (player instanceof ServerPlayer serverPlayer) {
+                 CriteriaTriggers.PLACED_BLOCK.trigger(serverPlayer, pos, itemStack);
+             }
+         }
+ 
+-        BlockSoundSet blockSoundSet = placedState.getSounds(level);
+-        Holder<SoundEvent> placeSound = this.getPlaceSound(blockSoundSet);
++        // Neo: use level-sensitive sound type getter and placement sound resolution method
++        BlockSoundSet blockSoundSet = placedState.getSounds(level, pos, player);
++        Holder<SoundEvent> placeSound = this.getPlaceSound(placedState, level, pos, player);
+         if (placeSound != null) {
+             level.playSound(player, pos, placeSound, SoundSource.BLOCKS, (blockSoundSet.volume() + 1.0F) / 2.0F, blockSoundSet.pitch() * 0.8F);
+         }
+@@ -104,6 +_,13 @@
+         return InteractionResult.SUCCESS;
+     }
+ 
++    /// Neo: level-sensitive overload of [#getPlaceSound(BlockSoundSet)]
++    protected @Nullable Holder<SoundEvent> getPlaceSound(BlockState state, Level level, BlockPos pos, @Nullable Player player) {
++        return state.getSounds(level, pos, player).placeSound().orElse(null);
++    }
++
++    /// Neo: use [#getPlaceSound(BlockState, Level, BlockPos, Player)] instead
++    @Deprecated
+     protected @Nullable Holder<SoundEvent> getPlaceSound(BlockSoundSet blockSoundSet) {
+         return blockSoundSet.placeSound().orElse(null);
+     }

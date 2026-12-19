@@ -1,0 +1,16 @@
+--- a/net/minecraft/world/level/saveddata/SavedDataType.java
++++ b/net/minecraft/world/level/saveddata/SavedDataType.java
+@@ -6,7 +_,12 @@
+ import net.minecraft.util.datafix.DataFixTypes;
+ import org.jspecify.annotations.Nullable;
+ 
+-public record SavedDataType<T extends SavedData>(Identifier id, Supplier<T> constructor, Codec<T> codec, DataFixTypes dataFixType) {
++// Neo: make the data fix type nullable as mods can't provide one
++public record SavedDataType<T extends SavedData>(Identifier id, Supplier<T> constructor, Codec<T> codec, @Nullable DataFixTypes dataFixType) {
++    public SavedDataType(Identifier id, Supplier<T> constructor, Codec<T> codec) {
++        this(id, constructor, codec, null);
++    }
++
+     @Override
+     public boolean equals(@Nullable Object obj) {
+         return obj instanceof SavedDataType<?> type && this.id.equals(type.id);

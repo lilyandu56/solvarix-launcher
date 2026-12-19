@@ -1,0 +1,133 @@
+--- a/net/minecraft/data/DataGenerator.java
++++ b/net/minecraft/data/DataGenerator.java
+@@ -13,13 +_,29 @@
+ import net.minecraft.server.Bootstrap;
+ import org.slf4j.Logger;
+ 
++import net.neoforged.neoforge.data.event.PackGatherer;
++
+ public abstract class DataGenerator {
+     private static final Logger LOGGER = LogUtils.getLogger();
+     protected final PackOutput vanillaPackOutput;
+     protected final Set<String> allProviderIds = new HashSet<>();
+     protected final Map<String, DataProvider> providersToRun = new LinkedHashMap<>();
++    /// Neo: holds the mod ID for which this generator is used
++    @org.jspecify.annotations.Nullable
++    private final String modId;
+ 
++    /// @deprecated Neo: use [#DataGenerator(Path, String)] instead
++    @Deprecated
+     public DataGenerator(Path output) {
++        this(output, null);
++    }
++
++    /// Neo: constructor overload with mod ID context
++    public DataGenerator(Path output, @org.jspecify.annotations.Nullable String modId) {
++        this.modId = modId;
++        if (modId != null) {
++            this.vanillaPackOutput = new PackOutput(output).withModId(modId);
++        } else
+         this.vanillaPackOutput = new PackOutput(output);
+     }
+ 
+@@ -34,6 +_,51 @@
+         return new DataGenerator.PackGenerator(toRun, packId, new PackOutput(packOutputDir));
+     }
+ 
++    /// Neo: {@return a pack generator for a builtin datapack with the given pack ID under the given namespace}
++    public PackGenerator getBuiltinDatapack(boolean run, String namespace, String packId) {
++        Path packPath = this.vanillaPackOutput.getOutputFolder(PackOutput.Target.DATA_PACK).resolve(namespace).resolve("datapacks").resolve(packId);
++        return new PackGenerator(run, namespace + '_' + packId, new PackOutput(packPath));
++    }
++
++    /// Neo: {@return a pack generator with the given provider prefix, writing to the base output}
++    public PackGenerator getPackGenerator(boolean run, String providerPrefix) {
++        return this.getPackGenerator(run, providerPrefix, this.vanillaPackOutput);
++    }
++
++    /// Neo: {@return a pack generator with the given provider prefix, writing to the given path}
++    public PackGenerator getPackGenerator(boolean run, String providerPrefix, String path) {
++        return this.getPackGenerator(run, providerPrefix, new PackOutput(this.vanillaPackOutput.getOutputFolder().resolve(path)));
++    }
++
++    /// Neo: {@return a pack generator with the given provider prefix, writing to the given output}
++    public PackGenerator getPackGenerator(boolean run, String providerPrefix, PackOutput output) {
++        return new PackGenerator(run, providerPrefix, output);
++    }
++
++    /// Neo: {@return an unmodifiable view of the data providers to be run}
++    public Map<String, DataProvider> getProvidersView() {
++        return java.util.Collections.unmodifiableMap(this.providersToRun);
++    }
++
++    /// Neo: {@return the base output directory for the generator}
++    @org.jetbrains.annotations.ApiStatus.Internal
++    public Path getOutputFolder() {
++        return this.vanillaPackOutput.getOutputFolder();
++    }
++
++    /// Neo: merge the given data generator into this one
++    public void merge(DataGenerator other) {
++        other.providersToRun.forEach((id, provider) -> {
++            if (!this.allProviderIds.add(id)) {
++                throw new IllegalStateException("Duplicate provider: " + id);
++            }
++            this.providersToRun.put(id, provider);
++        });
++
++        other.providersToRun.clear();
++        other.allProviderIds.clear();
++    }
++
+     static {
+         Bootstrap.bootStrap();
+     }
+@@ -43,8 +_,15 @@
+         private final WorldVersion version;
+         private final boolean alwaysGenerate;
+ 
++        /// @deprecated Neo: use [#Cached(Path, WorldVersion, boolean, String)] instead
++        @Deprecated
+         public Cached(Path output, WorldVersion version, boolean alwaysGenerate) {
+-            super(output);
++            this(output, version, alwaysGenerate, null);
++        }
++
++        /// Neo: constructor overload with mod ID context
++        public Cached(Path output, WorldVersion version, boolean alwaysGenerate, @org.jspecify.annotations.Nullable String modId) {
++            super(output, modId);
+             this.rootOutputFolder = output;
+             this.alwaysGenerate = alwaysGenerate;
+             this.version = version;
+@@ -72,12 +_,16 @@
+         }
+     }
+ 
+-    public class PackGenerator {
++    public class PackGenerator implements PackGatherer {
+         private final boolean toRun;
+         private final String providerPrefix;
+         private final PackOutput output;
+ 
+         private PackGenerator(boolean toRun, String providerPrefix, PackOutput output) {
++            // Neo: augment output with the mod ID owning the enclosing generator
++            if (DataGenerator.this.modId != null) {
++                output = output.withModId(DataGenerator.this.modId);
++            }
+             this.toRun = toRun;
+             this.providerPrefix = providerPrefix;
+             this.output = output;
+@@ -99,6 +_,13 @@
+     }
+ 
+     public static class Uncached extends DataGenerator {
++        /// Neo: constructor overload with mod ID context
++        public Uncached(Path output, String modId) {
++            super(output, modId);
++        }
++
++        /// @deprecated Neo: use [#Uncached(Path, String)] instead
++        @Deprecated
+         public Uncached(Path output) {
+             super(output);
+         }

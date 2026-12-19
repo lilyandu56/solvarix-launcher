@@ -1,0 +1,418 @@
+--- a/net/minecraft/world/entity/Entity.java
++++ b/net/minecraft/world/entity/Entity.java
+@@ -157,7 +_,10 @@
+ import org.jspecify.annotations.Nullable;
+ import org.slf4j.Logger;
+ 
++import net.neoforged.neoforge.common.extensions.IEntityExtension;
++
+ public abstract class Entity
++    extends net.neoforged.neoforge.attachment.AttachmentHolder
+     implements Nameable,
+     EntityAccess,
+     ScoreHolder,
+@@ -166,7 +_,7 @@
+     ItemOwner,
+     SlotProvider,
+     DebugValueSource,
+-    TypedInstance<EntityType<?>> {
++    TypedInstance<EntityType<?>>, IEntityExtension {
+     private static final Logger LOGGER = LogUtils.getLogger();
+     public static final String TAG_ID = "id";
+     public static final String TAG_UUID = "UUID";
+@@ -205,6 +_,8 @@
+     private static final int MAX_BLOCK_ITERATIONS_ALONG_TRAVEL_PER_TICK = 16;
+     private static final double MAX_MOVEMENT_RESETTING_TRACE_DISTANCE = 8.0;
+     private static double viewScale = 1.0;
++    /// @deprecated  Neo: Field accesses are redirected to [#getType()] with a coremod.
++    @Deprecated
+     private final EntityType<?> type;
+     private boolean requiresPrecisePosition;
+     private int id = 0;
+@@ -300,6 +_,15 @@
+     protected final InsideBlockEffectApplier.StepBasedCollector insideEffectCollector = new InsideBlockEffectApplier.StepBasedCollector();
+     protected final InterpolationHandler interpolationHandler;
+     private CustomData customData = CustomData.EMPTY;
++    /// Neo: short-lived holder of dropped item entities. Used mainly for Neo hooks and event logic.
++    /// When not null, records all item entities from [#spawnAtLocation] and [net.minecraft.server.level.ServerPlayer#drop(ItemStack, boolean, net.minecraft.util.Prediction)]
++    /// instead of adding them to the level.
++    private java.util.@Nullable Collection<ItemEntity> captureDrops = null;
++    /// Neo: injected ability to store arbitrary NBT onto entities in ways that allow inter-mod compat without compile-time dependencies
++    private net.minecraft.nbt.@Nullable CompoundTag persistentData;
++    /// Neo: internal use for keeping track of entities that are tracked by a level, to allow guarantees that entity position changes will
++    /// force a chunk load, avoiding potential issues with entity desyncing and bad chunk data.
++    private boolean isAddedToLevel;
+ 
+     public Entity(EntityType<?> type, Level level) {
+         this.type = type;
+@@ -322,7 +_,9 @@
+         this.entityData = entityDataBuilder.build();
+         this.interpolationHandler = this.createInterpolationHandler();
+         this.setPos(0.0, 0.0, 0.0);
++        this.dimensions = net.neoforged.neoforge.event.EventHooks.getEnityDimensions(this, Pose.STANDING, this.dimensions);
+         this.eyeHeight = this.dimensions.eyeHeight();
++        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.entity.EntityEvent.EntityConstructing(this));
+     }
+ 
+     public boolean isColliding(BlockPos pos, BlockState state) {
+@@ -784,7 +_,8 @@
+             BlockPos effectPos = this.getOnPosLegacy();
+             BlockState effectState = this.level().getBlockState(effectPos);
+             if (this.canSimulateMovement() && (movedVertically && this.verticalCollision || this.horizontalCollision)) {
+-                this.restituteMovementAfterCollisions(effectState, xCollision, zCollision, movement);
++                // Neo: pass the bounce position to our extensions
++                this.restituteMovementAfterCollisions(effectPos, effectState, xCollision, zCollision, movement);
+             }
+ 
+             if (!this.level().isClientSide() || this.isLocalInstanceAuthoritative()) {
+@@ -806,7 +_,13 @@
+         }
+     }
+ 
++    /// @deprecated Neo: Use [#restituteMovementAfterCollisions(BlockPos, BlockState, boolean, boolean, Vec3)]
++    @Deprecated
+     private void restituteMovementAfterCollisions(BlockState effectState, boolean xCollision, boolean zCollision, Vec3 movement) {
++        this.restituteMovementAfterCollisions(this.getOnPosLegacy(), effectState, xCollision, zCollision, movement);
++    }
++
++    private void restituteMovementAfterCollisions(BlockPos effectPos, BlockState effectState, boolean xCollision, boolean zCollision, Vec3 movement) {
+         double restitution = this.isSuppressingBounce() ? 0.0 : this.getEntityBounciness();
+         Vec3 currentMovement = this.getDeltaMovement();
+         Vec3 movementAfterBounce = currentMovement;
+@@ -824,7 +_,7 @@
+                 restitution = !(-currentMovement.y <= this.getEffectiveGravity())
+                         && !this.isSuppressingBounce()
+                         && !effectState.is(BlockTags.SUPPRESSES_BOUNCE)
+-                    ? Math.max(restitution, this.getBlockBounciness(effectState.getBlock()))
++                    ? Math.max(restitution, this.getBlockBounciness(effectPos, effectState)) // Neo: allow bounciness to be state and position specific
+                     : 0.0;
+             }
+ 
+@@ -852,6 +_,8 @@
+         this.setDeltaMovement(movementAfterBounce);
+     }
+ 
++    /// @deprecated Neo: Use [IEntityExtension#getBlockBounciness(BlockPos, BlockState) ]
++    @Deprecated
+     private double getBlockBounciness(Block onBlock) {
+         float blockBounciness = onBlock.getBounceRestitution();
+         if (!(this instanceof LivingEntity)) {
+@@ -1082,9 +_,8 @@
+             }
+ 
+             BlockState belowState = this.level().getBlockState(getOnPos);
+-            return (!(offset <= 0.5) || !belowState.is(BlockTags.FENCES))
+-                    && !belowState.is(BlockTags.WALLS)
+-                    && !(belowState.getBlock() instanceof FenceGateBlock)
++            // Neo: allow modded blocks to declare their collision box to be higher than a single block, similar to walls/fences
++            return (!(offset <= 0.5) || !belowState.collisionExtendsVertically(this.level(), getOnPos, this))
+                 ? getOnPos.atY(Mth.floor(this.position.y - offset))
+                 : getOnPos;
+         } else {
+@@ -1461,22 +_,22 @@
+         return !aboveState.is(BlockTags.INSIDE_STEP_SOUND_BLOCKS) && !aboveState.is(BlockTags.COMBINATION_STEP_SOUND_BLOCKS) ? affectingPos : abovePos;
+     }
+ 
+-    protected void playCombinationStepSounds(BlockState primaryStepSound, BlockState secondaryStepSound) {
+-        BlockSoundSet primaryStepSoundSet = primaryStepSound.getSounds(this.level());
+-        primaryStepSoundSet.stepSound()
+-            .ifPresent(stepSound -> this.playSound((Holder<SoundEvent>)stepSound, primaryStepSoundSet.volume() * 0.15F, primaryStepSoundSet.pitch()));
+-        this.playMuffledStepSound(secondaryStepSound);
++    // Neo: add position context
++    protected void playCombinationStepSounds(BlockState primaryStepSound, BlockState secondaryStepSound, BlockPos primaryPos, BlockPos secondaryPos) {
++        // Neo: Allow the blockstate full control over step sounds
++        primaryStepSound.playStepSound(this.level, primaryPos, this, .15F, 1F);
++        this.playMuffledStepSound(secondaryStepSound, secondaryPos);
+     }
+ 
+-    protected void playMuffledStepSound(BlockState blockState) {
+-        BlockSoundSet secondaryStepSoundSet = blockState.getSounds(this.level());
+-        secondaryStepSoundSet.stepSound()
+-            .ifPresent(stepSound -> this.playSound((Holder<SoundEvent>)stepSound, secondaryStepSoundSet.volume() * 0.05F, secondaryStepSoundSet.pitch() * 0.8F));
++    // Neo: add position context
++    protected void playMuffledStepSound(BlockState blockState, BlockPos pos) {
++        // Neo: Allow the blockstate full control over step sounds
++        blockState.playStepSound(this.level, pos, this, .05F, .8F);
+     }
+ 
+     protected void playStepSound(BlockPos pos, BlockState blockState) {
+-        BlockSoundSet blockSoundSet = blockState.getSounds(this.level());
+-        blockSoundSet.stepSound().ifPresent(stepSound -> this.playSound((Holder<SoundEvent>)stepSound, blockSoundSet.volume() * 0.15F, blockSoundSet.pitch()));
++        // Neo: Allow the blockstate full control over step sounds
++        blockState.playStepSound(this.level(), pos, this, .15F, 1F);
+     }
+ 
+     private boolean shouldPlayAmethystStepSound(BlockState affectingState) {
+@@ -1692,7 +_,8 @@
+     }
+ 
+     protected boolean updateFluidInteraction() {
+-        boolean inAnyFluid = this.fluidInteraction.update(this, !this.isPushedByFluid());
++        // Neo: give modded entities and fluids control over which fluids push which entities
++        boolean inAnyFluid = this.fluidInteraction.update(this, this::isPushedByFluid);
+         if (!this.firstTick) {
+             this.fluidInteraction.forEnteredFluids(this::onEnterFluid);
+         }
+@@ -1760,6 +_,10 @@
+     protected void spawnSprintParticle() {
+         BlockPos pos = this.getOnPosLegacy();
+         BlockState blockState = this.level().getBlockState(pos);
++        // Neo: give the block control over how sprint particles are spawned
++        if (blockState.addRunningEffects(level, pos, this)) {
++            return;
++        }
+         if (blockState.getRenderShape() != RenderShape.INVISIBLE) {
+             Vec3 movement = this.getDeltaMovement();
+             BlockPos entityPosition = this.blockPosition();
+@@ -1774,7 +_,7 @@
+             }
+ 
+             this.level()
+-                .addParticle(new BlockParticleOption(ParticleTypes.BLOCK, blockState), x, this.getY() + 0.1, z, movement.x * -4.0, 1.5, movement.z * -4.0);
++                .addParticle(new BlockParticleOption(ParticleTypes.BLOCK, blockState, pos), x, this.getY() + 0.1, z, movement.x * -4.0, 1.5, movement.z * -4.0);
+         }
+     }
+ 
+@@ -2167,6 +_,13 @@
+                 output.store("data", CustomData.CODEC, this.customData);
+             }
+ 
++            ValueOutput attachments = output.child(ATTACHMENTS_NBT_KEY);
++            this.serializeAttachments(attachments);
++            if (attachments.isEmpty()) {
++                output.discard(ATTACHMENTS_NBT_KEY);
++            }
++            output.storeNullable("NeoForgeData", net.minecraft.nbt.CompoundTag.CODEC, this.persistentData);
++
+             this.addAdditionalSaveData(output);
+             if (this.isVehicle()) {
+                 ValueOutput.ValueOutputList passengersList = output.childrenList("Passengers");
+@@ -2232,6 +_,8 @@
+                 this.setTicksFrozen(input.getIntOr("TicksFrozen", 0));
+                 this.hasVisualFire = input.getBooleanOr("HasVisualFire", false);
+                 this.customData = input.read("data", CustomData.CODEC).orElse(CustomData.EMPTY);
++                input.read("NeoForgeData", net.minecraft.nbt.CompoundTag.CODEC).ifPresent(neoData -> this.persistentData = neoData);
++                input.child(ATTACHMENTS_NBT_KEY).ifPresent(this::deserializeAttachments);
+                 this.tags.clear();
+                 input.read("Tags", TAG_LIST_CODEC).ifPresent(this.tags::addAll);
+                 input.getString("Team").ifPresent(teamName -> {
+@@ -2289,6 +_,10 @@
+         if (!itemStack.isEmpty() && !itemStack.isBroken()) {
+             ItemEntity entity = new ItemEntity(level, this.getX() + offset.x, this.getY() + offset.y, this.getZ() + offset.z, itemStack);
+             entity.setDefaultPickUpDelay();
++            // Neo: capture drops if requested
++            if (this.captureDrops() != null) {
++                this.captureDrops().add(entity);
++            } else
+             level.addFreshEntity(entity);
+             return entity;
+         } else {
+@@ -2349,11 +_,11 @@
+         }
+ 
+         ItemStack heldItem = player.getItemInHand(hand);
+-        if (heldItem.is(Items.SHEARS) && this.shearOffAllLeashConnections(player)) {
++        if (heldItem.canPerformAction(net.neoforged.neoforge.common.ItemAbilities.SHEARS_HARVEST) && this.shearOffAllLeashConnections(player)) {
+             heldItem.hurtAndBreak(1, player, hand);
+             return InteractionResult.SUCCESS;
+         } else if (this instanceof Mob target
+-            && heldItem.is(Items.SHEARS)
++            && heldItem.canPerformAction(net.neoforged.neoforge.common.ItemAbilities.SHEARS_REMOVE_ARMOR)
+             && target.canShearEquipment(player)
+             && !player.isSecondaryUseActive()
+             && target.attemptToShearEquipment(player, hand, heldItem)) {
+@@ -2437,7 +_,11 @@
+ 
+     public void rideTick() {
+         this.setDeltaMovement(Vec3.ZERO);
+-        this.tick();
++        // Neo: Permit cancellation of Entity#tick via EntityTickEvent.Pre
++        if (!net.neoforged.neoforge.event.EventHooks.fireEntityTickPre(this).isCanceled()) {
++            this.tick();
++            net.neoforged.neoforge.event.EventHooks.fireEntityTickPost(this);
++        }
+         if (this.isPassenger()) {
+             this.getVehicle().positionRider(this);
+         }
+@@ -2502,6 +_,9 @@
+             }
+         }
+ 
++        if (!net.neoforged.neoforge.event.EventHooks.canMountEntity(this, entityToRide, true)) {
++            return false;
++        }
+         if (force || this.canRide(entityToRide) && entityToRide.canAddPassenger(this)) {
+             if (this.isPassenger()) {
+                 this.stopRiding();
+@@ -2546,6 +_,9 @@
+     public void removeVehicle() {
+         if (this.vehicle != null) {
+             Entity oldVehicle = this.vehicle;
++            if (!net.neoforged.neoforge.event.EventHooks.canMountEntity(this, oldVehicle, false)) {
++                return;
++            }
+             this.vehicle = null;
+             oldVehicle.removePassenger(this);
+             Entity.RemovalReason removalReason = this.getRemovalReason();
+@@ -2757,6 +_,8 @@
+         return !this.passengers.isEmpty();
+     }
+ 
++    /// @deprecated Neo: use [#dismountsUnderFluid(Holder, Entity)] instead
++    @Deprecated
+     public boolean dismountsUnderwater() {
+         return this.is(EntityTypeTags.DISMOUNTS_UNDERWATER);
+     }
+@@ -2932,7 +_,8 @@
+             this.igniteForSeconds(8.0F);
+         }
+ 
+-        this.hurtServer(level, this.damageSources().lightningBolt(), 5.0F);
++        // Neo: let the lighting bolt control how much damage it inflicts
++        this.hurtServer(level, this.damageSources().lightningBolt(), lightningBolt.getDamage());
+     }
+ 
+     public void onAboveBubbleColumn(boolean dragDown, BlockPos pos) {
+@@ -3112,10 +_,11 @@
+     }
+ 
+     protected final boolean isInvulnerableToBase(DamageSource source) {
+-        return this.isRemoved()
++        boolean isVanillaInvulnerable = this.isRemoved()
+             || this.isInvulnerable() && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY) && !source.isCreativePlayer()
+             || source.is(DamageTypeTags.IS_FIRE) && this.fireImmune()
+             || source.is(DamageTypeTags.IS_FALL) && this.is(EntityTypeTags.FALL_DAMAGE_IMMUNE);
++        return net.neoforged.neoforge.common.CommonHooks.isEntityInvulnerableTo(this, source, isVanillaInvulnerable);
+     }
+ 
+     public boolean isInvulnerable() {
+@@ -3154,6 +_,9 @@
+     }
+ 
+     public @Nullable Entity teleport(TeleportTransition transition) {
++        if (!net.neoforged.neoforge.common.CommonHooks.onTravelToDimension(this, transition.newLevel().dimension())) {
++            return null;
++        }
+         if (this.level() instanceof ServerLevel serverLevel && !this.isRemoved()) {
+             ServerLevel newLevel = transition.newLevel();
+             boolean otherDimension = newLevel.dimension() != serverLevel.dimension();
+@@ -3386,6 +_,8 @@
+         return this.stringUUID;
+     }
+ 
++    /// @deprecated Neo: use [#isPushedByFluid(Fluid)] instead
++    @Deprecated
+     public boolean isPushedByFluid() {
+         return true;
+     }
+@@ -3501,6 +_,7 @@
+         EntityDimensions oldDim = this.dimensions;
+         Pose pose = this.getPose();
+         EntityDimensions newDim = this.getDimensions(pose);
++        newDim = net.neoforged.neoforge.event.EventHooks.getEnityDimensions(this, pose, oldDim, newDim);
+         this.dimensions = newDim;
+         this.eyeHeight = newDim.eyeHeight();
+         this.reapplyPosition();
+@@ -3970,6 +_,10 @@
+                 }
+             }
+         }
++        // Neo: ensure target chunk is loaded.
++        if (this.isAddedToLevel() && !this.level.isClientSide() && !this.isRemoved()) {
++            this.level.getChunk((int) Math.floor(x) >> 4, (int) Math.floor(z) >> 4);
++        }
+     }
+ 
+     public void checkDespawn() {
+@@ -4245,6 +_,91 @@
+ 
+     protected @Nullable AABB modifyPassengerFluidInteractionBox(AABB passengerBox) {
+         return passengerBox;
++    }
++
++    /// Neo: returns the [EntityFluidInteraction] tracking this entity's interactions with fluids
++    public EntityFluidInteraction getFluidInteraction() {
++        return this.fluidInteraction;
++    }
++
++    /// Neo: {@return the collection drops are currently being collected into}
++    @Override
++    public java.util.@Nullable Collection<ItemEntity> captureDrops() {
++        return this.captureDrops;
++    }
++
++    /// Neo: start or stop capturing drops
++    @Override
++    public java.util.@Nullable Collection<ItemEntity> captureDrops(java.util.@Nullable Collection<ItemEntity> value) {
++        java.util.Collection<ItemEntity> ret = this.captureDrops;
++        this.captureDrops = value;
++        return ret;
++    }
++
++    /// Neo: {@return the persistent data tag}
++    @Override
++    public net.minecraft.nbt.CompoundTag getPersistentData() {
++        if (this.persistentData == null) {
++            this.persistentData = new net.minecraft.nbt.CompoundTag();
++        }
++        return this.persistentData;
++    }
++
++    // Neo: Set the default behavior for trampling on Farmland
++    @Override
++    public boolean canTrample(ServerLevel level, BlockState state, BlockPos pos, double fallDistance) {
++        if (level.getRandom().nextFloat() < fallDistance - .5F && this instanceof LivingEntity) {
++            boolean canTrample;
++            if (this instanceof Player player) {
++                canTrample = !level.getServer().isUnderSpawnProtection(level, pos, player);
++            } else {
++                canTrample = net.neoforged.neoforge.event.EventHooks.canEntityGrief(level, this);
++            }
++            return canTrample && this.getBbWidth() * this.getBbWidth() * this.getBbHeight() > 0.512F;
++        }
++        return false;
++    }
++
++    /// Neo: {@return whether this entity has been added to the level}
++    @Override
++    public final boolean isAddedToLevel() {
++        return this.isAddedToLevel;
++    }
++
++    /// Neo: mark the entity as added to the level
++    @Override
++    public void onAddedToLevel() {
++        this.isAddedToLevel = true;
++    }
++
++    /// Neo: mark the entity as removed from the level
++    @Override
++    public void onRemovedFromLevel() {
++        this.isAddedToLevel = false;
++    }
++
++    // Neo: Hookup Attachment data setting
++    @Override
++    @Nullable
++    public final <T> T setData(net.neoforged.neoforge.attachment.AttachmentType<T> type, T data) {
++        // Entities are always saved, no setChanged() call is necessary.
++        return super.setData(type, data);
++    }
++
++    @Override
++    public final void syncData(net.neoforged.neoforge.attachment.AttachmentType<?> type) {
++        net.neoforged.neoforge.attachment.AttachmentSync.syncEntityUpdate(this, type);
++    }
++
++    // Neo: Hookup Capabilities getters to entities
++    @Nullable
++    public final <T, C extends @org.jspecify.annotations.Nullable Object> T getCapability(net.neoforged.neoforge.capabilities.EntityCapability<T, C> capability, C context) {
++        return capability.getCapability(this, context);
++    }
++
++    @Nullable
++    public final <T> T getCapability(net.neoforged.neoforge.capabilities.EntityCapability<T, @org.jspecify.annotations.Nullable Void> capability) {
++        return capability.getCapability(this, null);
+     }
+ 
+     private record EntityPathElement(Entity entity) implements ProblemReporter.PathElement {

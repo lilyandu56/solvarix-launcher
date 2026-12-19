@@ -1,0 +1,13 @@
+--- a/net/minecraft/world/phys/AABB.java
++++ b/net/minecraft/world/phys/AABB.java
+@@ -10,7 +_,9 @@
+ import org.joml.Vector3fc;
+ import org.jspecify.annotations.Nullable;
+ 
+-public class AABB {
++import net.neoforged.neoforge.common.extensions.AABBExtension;
++
++public class AABB implements AABBExtension {
+     private static final double EPSILON = 1.0E-7;
+     public final double minX;
+     public final double minY;

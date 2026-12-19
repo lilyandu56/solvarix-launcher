@@ -1,0 +1,14 @@
+--- a/net/minecraft/client/data/models/ItemModelOutput.java
++++ b/net/minecraft/client/data/models/ItemModelOutput.java
+@@ -6,8 +_,10 @@
+ import net.neoforged.api.distmarker.Dist;
+ import net.neoforged.api.distmarker.OnlyIn;
+ 
++import net.neoforged.neoforge.client.extensions.ItemModelOutputExtension;
++
+ @OnlyIn(Dist.CLIENT)
+-public interface ItemModelOutput {
++public interface ItemModelOutput extends ItemModelOutputExtension {
+     default void accept(Item item, ItemModel.Unbaked generator) {
+         this.accept(item, generator, ClientItem.Properties.DEFAULT);
+     }

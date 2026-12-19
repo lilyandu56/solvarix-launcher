@@ -1,0 +1,13 @@
+--- a/net/minecraft/nbt/NbtAccounter.java
++++ b/net/minecraft/nbt/NbtAccounter.java
+@@ -2,7 +_,9 @@
+ 
+ import com.google.common.annotations.VisibleForTesting;
+ 
+-public class NbtAccounter {
++import net.neoforged.neoforge.common.extensions.NbtAccounterExtension;
++
++public class NbtAccounter implements NbtAccounterExtension {
+     public static final int DEFAULT_NBT_QUOTA = 2097152;
+     public static final int UNCOMPRESSED_NBT_QUOTA = 104857600;
+     private static final int MAX_STACK_DEPTH = 512;

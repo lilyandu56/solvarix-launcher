@@ -1,0 +1,191 @@
+--- a/net/minecraft/client/multiplayer/ClientPacketListener.java
++++ b/net/minecraft/client/multiplayer/ClientPacketListener.java
+@@ -335,8 +_,10 @@
+ import org.jspecify.annotations.Nullable;
+ import org.slf4j.Logger;
+ 
++import net.neoforged.neoforge.client.extensions.IClientPacketListenerExtension;
++
+ @OnlyIn(Dist.CLIENT)
+-public class ClientPacketListener extends ClientCommonPacketListenerImpl implements ClientGamePacketListener, TickablePacketListener {
++public class ClientPacketListener extends ClientCommonPacketListenerImpl implements ClientGamePacketListener, TickablePacketListener, IClientPacketListenerExtension {
+     private static final Logger LOGGER = LogUtils.getLogger();
+     private static final Component UNSECURE_SERVER_TOAST_TITLE = Component.translatable("multiplayer.unsecureserver.toast.title");
+     private static final Component UNSERURE_SERVER_TOAST = Component.translatable("multiplayer.unsecureserver.toast");
+@@ -387,6 +_,7 @@
+     private final SessionSearchTrees searchTrees = new SessionSearchTrees();
+     private final List<WeakReference<CacheSlot<?, ?>>> cacheSlots = new ArrayList<>();
+     private boolean clientLoaded;
++    private final net.neoforged.neoforge.client.attachment.ClientSessionData sessionData;
+ 
+     public ClientPacketListener(Minecraft minecraft, Connection connection, CommonListenerCookie cookie) {
+         super(minecraft, connection, cookie);
+@@ -412,6 +_,7 @@
+ 
+         this.levelLoadTracker = cookie.levelLoadTracker();
+         this.clockManager = new ClientClockManager();
++        this.sessionData = net.neoforged.neoforge.client.attachment.ClientSessionData.create(minecraft, this);
+     }
+ 
+     public SuggestionContext getSuggestionsProvider() {
+@@ -425,6 +_,8 @@
+     }
+ 
+     public void clearLevel() {
++        // Neo: Save client-local session attachments
++        this.sessionData.save();
+         this.clearCacheSlots();
+         this.level = null;
+         this.levelLoadTracker = null;
+@@ -477,6 +_,7 @@
+         this.debugSubscriber.clear();
+         this.minecraft.levelExtractor.debugRenderer.refreshRendererList();
+         this.minecraft.player.resetPos();
++        net.neoforged.neoforge.client.ClientHooks.firePlayerLogin(this.minecraft.gameMode, this.minecraft.player, this.minecraft.getConnection().connection);
+         this.minecraft.player.setId(packet.playerId());
+         this.level.addEntity(this.minecraft.player);
+         this.minecraft.player.input = new KeyboardInput(this.minecraft.options);
+@@ -910,6 +_,7 @@
+                         this.seenPlayers,
+                         this.seenInsecureChatWarning,
+                         this.commandSuggestions
++                        , this.connectionType // Neo: retain connection type across protocol changes
+                     )
+                 )
+             );
+@@ -1252,7 +_,8 @@
+         }
+ 
+         this.setClientLoaded(false);
+-        this.startWaitingForNewLevel(newPlayer, this.level, levelLoadingReason);
++        // Neo: add support for custom transition screens based on the origin and/or target dimension
++        this.startWaitingForNewLevel(newPlayer, this.level, levelLoadingReason, oldPlayer.isDeadOrDying() ? null : dimensionKey, oldPlayer.isDeadOrDying() ? null : oldDimensionKey);
+         newPlayer.setId(oldPlayer.getId());
+         this.minecraft.player = newPlayer;
+         if (dimensionChanged) {
+@@ -1280,6 +_,7 @@
+             newPlayer.getAttributes().assignBaseValues(oldPlayer.getAttributes());
+         }
+ 
++        net.neoforged.neoforge.client.ClientHooks.firePlayerRespawn(this.minecraft.gameMode, oldPlayer, newPlayer, newPlayer.connection.connection);
+         this.level.addEntity(newPlayer);
+         newPlayer.input = new KeyboardInput(this.minecraft.options);
+         this.minecraft.gameMode.adjustPlayer(newPlayer);
+@@ -1436,7 +_,8 @@
+             ProblemReporter.ScopedCollector reporter = new ProblemReporter.ScopedCollector(blockEntity.problemPath(), LOGGER);
+ 
+             try {
+-                blockEntity.loadWithComponents(TagValueInput.create(reporter, this.registryAccess, packet.getTag()));
++                // Neo: give the BE control over network packet deserialization
++                blockEntity.onDataPacket(connection, TagValueInput.create(reporter, this.registryAccess, packet.getTag()));
+             } catch (Throwable t$) {
+                 try {
+                     reporter.close();
+@@ -1585,7 +_,14 @@
+             );
+     }
+ 
++    /// @deprecated Neo: use [#startWaitingForNewLevel(LocalPlayer, ClientLevel, LevelLoadingScreen.Reason, ResourceKey, ResourceKey)] instead.
++    @Deprecated
+     private void startWaitingForNewLevel(LocalPlayer player, ClientLevel level, LevelLoadingScreen.Reason reason) {
++        this.startWaitingForNewLevel(player, level, reason, null, null);
++    }
++
++    /// Neo: overload with support for custom transition screens based on the source and/or destination dimension.
++    private void startWaitingForNewLevel(LocalPlayer player, ClientLevel level, LevelLoadingScreen.Reason reason, @Nullable ResourceKey<Level> toDimension, @Nullable ResourceKey<Level> fromDimension) {
+         if (this.levelLoadTracker == null) {
+             this.levelLoadTracker = new LevelLoadTracker();
+         }
+@@ -1595,7 +_,7 @@
+             loadingScreen.update(this.levelLoadTracker, reason);
+         } else {
+             this.minecraft.gui.hud.getChat().preserveCurrentChatScreen();
+-            this.minecraft.setScreenAndShow(new LevelLoadingScreen(this.levelLoadTracker, reason));
++            this.minecraft.setScreenAndShow(net.neoforged.neoforge.client.DimensionTransitionScreenManager.getScreen(toDimension, fromDimension).create(this.levelLoadTracker, reason));
+         }
+     }
+ 
+@@ -1657,6 +_,8 @@
+     public void handleUpdateRecipes(ClientboundUpdateRecipesPacket packet) {
+         PacketUtils.ensureRunningOnSameThread(packet, this, this.minecraft.packetProcessor());
+         this.recipes = new ClientRecipeContainer(packet.itemSets(), packet.stonecutterRecipes());
++
++        net.neoforged.neoforge.client.ClientHooks.handleUpdateRecipes(this);
+     }
+ 
+     @Override
+@@ -1777,8 +_,12 @@
+             pendingTags.forEach(Registry.PendingTags::apply);
+         }
+ 
+-        List<ItemStack> searchItems = List.copyOf(CreativeModeTabs.searchTab().getDisplayItems());
+-        this.searchTrees.updateCreativeTags(searchItems);
++        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.TagsUpdatedEvent.ClientPacketReceived(this.registryAccess, this.connection.isMemoryConnection()));
++        // Neo: add support for search bars in "standard" creative tabs
++        CreativeModeTabs.allTabs().stream().filter(net.minecraft.world.item.CreativeModeTab::hasSearchBar).forEach(tab -> {
++            List<ItemStack> stacks = List.copyOf(tab.getDisplayItems());
++            this.searchTrees.updateCreativeTags(stacks, net.neoforged.neoforge.client.CreativeModeTabSearchRegistry.getTagSearchKey(tab));
++        });
+     }
+ 
+     @Override
+@@ -2601,6 +_,10 @@
+     }
+ 
+     public void sendChat(String content) {
++        content = net.neoforged.neoforge.client.ClientHooks.onClientSendMessage(content);
++        if (content.isEmpty()) {
++            return;
++        }
+         Instant timeStamp = Instant.now();
+         long salt = SigningCryptoUtils.SaltSupplier.getLong();
+         LastSeenMessagesTracker.Update lastSeenUpdate = this.lastSeenMessages.generateAndApplyUpdate();
+@@ -2609,6 +_,11 @@
+     }
+ 
+     public void sendCommand(String command) {
++        // Neo: Dispatch client commands for chat inputs.
++        if (net.neoforged.neoforge.client.ClientCommandHandler.runCommand(command)) {
++            return;
++        }
++
+         SignableCommand<?> signableCommand = this.commandSuggestions.parse(command, this.suggestionsProvider).signables();
+         if (signableCommand.arguments().isEmpty()) {
+             this.send(new ServerboundChatCommandPacket(command));
+@@ -2625,6 +_,11 @@
+     }
+ 
+     public void sendUnattendedCommand(String command, @Nullable Screen screenAfterCommand) {
++        // Neo: Dispatch client commands for text component click actions.
++        if (net.neoforged.neoforge.client.ClientCommandHandler.runCommand(command)) {
++            return;
++        }
++
+         switch (this.commandSuggestions.verifyCommand(command, this.suggestionsProvider, this.restrictedSuggestionsProvider)) {
+             case NO_ISSUES:
+                 this.send(new ServerboundChatCommandPacket(command));
+@@ -2711,6 +_,8 @@
+         }
+ 
+         this.telemetryManager.tick();
++        // Neo: tick client-side session data attachments
++        this.sessionData.tick();
+         if (this.levelLoadTracker != null) {
+             this.levelLoadTracker.tickClientLoad();
+             if (this.levelLoadTracker.isLevelReady()) {
+@@ -2805,5 +_,15 @@
+ 
+     public ClientClockManager clockManager() {
+         return this.clockManager;
++    }
++
++    @Override
++    public net.neoforged.neoforge.network.connection.ConnectionType getConnectionType() {
++        return this.connectionType;
++    }
++
++    @Override
++    public net.neoforged.neoforge.attachment.SessionData getSessionData() {
++        return this.sessionData;
+     }
+ }

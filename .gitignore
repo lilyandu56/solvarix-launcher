@@ -1,0 +1,6 @@
+﻿target/
+*.log
+*.bak*
+node_modules/
+dist/
+

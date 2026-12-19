@@ -1,0 +1,15 @@
+--- a/net/minecraft/resources/RegistryOps.java
++++ b/net/minecraft/resources/RegistryOps.java
+@@ -29,6 +_,12 @@
+         this.getterProvider = getterProvider;
+     }
+ 
++    /// Neo: add copy constructor for wrapping an incoming [RegistryOps] in a custom subclass
++    protected RegistryOps(RegistryOps<T> other) {
++        super(other);
++        this.getterProvider = other.getterProvider;
++    }
++
+     public <U> RegistryOps<U> withParent(DynamicOps<U> parent) {
+         return (RegistryOps<U>)(parent == this.delegate ? this : new RegistryOps<>(parent, this.getterProvider));
+     }

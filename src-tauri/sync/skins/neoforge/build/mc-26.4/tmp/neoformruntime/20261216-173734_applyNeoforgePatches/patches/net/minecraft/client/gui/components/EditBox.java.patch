@@ -1,0 +1,14 @@
+--- a/net/minecraft/client/gui/components/EditBox.java
++++ b/net/minecraft/client/gui/components/EditBox.java
+@@ -678,6 +_,11 @@
+         this.hint = hasNoStyle ? hint.copy().withStyle(DEFAULT_HINT_STYLE) : hint;
+     }
+ 
++    /// Neo: {@return whether the text is rendered with a shadow}
++    public boolean getTextShadow() {
++        return this.textShadow;
++    }
++
+     @FunctionalInterface
+     public interface TextFormatter {
+         @Nullable FormattedCharSequence format(final String text, final int offset);

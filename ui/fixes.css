@@ -1,0 +1,79 @@
+/* Correctifs d'interface — chargé APRÈS style.css et pyskin.css (même spécificité => ce fichier gagne). */
+
+/* Barre de jeu :
+   Elle contient 5 éléments (liste d'instances, JOUER, "…", mini-fenêtre ▢, infos) mais la grille n'avait que 4 colonnes :
+   le bouton ▢ s'étirait sur toute la largeur et les infos de jeu tombaient sur une 2e ligne. */
+.playbar { grid-template-columns: minmax(180px, 280px) auto auto auto minmax(0, 1fr); }
+.playbar .more,
+.playbar #miniplayerBtn { width: 46px; height: 44px; margin: 0; padding: 0; font-size: 16px; font-weight: 900; }
+
+/* Fenêtre étroite (< 980 px) :
+   Les règles responsives de style.css étaient écrasées par pyskin.css (chargé après) : la barre latérale restait à 218 px
+   alors que ses libellés étaient masqués, et la barre de jeu ne se réorganisait pas. */
+@media (max-width: 980px) {
+  .side { width: 68px; padding: 14px 0 0; }
+  .sidecap { display: none; }
+  .brand { padding: 0 0 14px; justify-content: center; }
+  nav#nav button { justify-content: center !important; padding: 8px 0 !important; }
+  .acct { justify-content: center; padding: 8px 0; }
+  .acct .chev { display: none; }
+  .playbar { grid-template-columns: 1fr auto auto; }
+  .playbar .inst { grid-column: 1 / -1; }
+  .playbar .play { min-width: 0; }
+  .playbar .playinfo { grid-column: 1 / -1; align-items: center; text-align: center; }
+  .playbar .playinfo span { text-align: center; }
+}
+
+/* Page Jouer sur une fenêtre peu haute :
+   #page-home était en overflow:hidden : bandeau de jeu et actualités étaient rognés sans pouvoir défiler. */
+#page-home { overflow-y: auto; }
+.stage { min-height: 300px; }
+
+/* Sélecteurs dans les barres d'outils :
+   select { width: 100% } dans un conteneur flex-wrap => le sélecteur prenait toute une ligne et poussait les boutons dessous
+   (« Instance à gérer », filtre des actualités, cartes de serveurs…). Le label avait aussi une marge haute de 14 px. */
+.tools select { width: auto; max-width: 100%; min-width: 0; }
+.tools > label { margin: 0; }
+
+/* Fenêtre « Nouvelle instance » */
+.dialog { max-height: calc(100vh - 32px); overflow-y: auto; }
+
+/* Mods installés : noms illisibles :
+   Dans le panneau de 340 px, le champ « tags » + 2 boutons ne laissaient aucune largeur au nom du fichier. */
+#locList li { flex-wrap: wrap; }
+#locList li > span { flex: 1 1 100%; }
+#locList li > small { margin-right: auto; }
+
+/* Coins carrés partout (thème pyskin) */
+.backup-row, .tag-input, .srv-row img { border-radius: 0; }
+
+/* Retour visuel du bouton « Mods de l'équipe » (actif / inactif identiques avant) */
+#teamGo.on { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* Couleurs liées au thème :
+   Les pages Serveurs / Pour toi avaient un vert #a3e36a en dur qui ignorait la couleur choisie dans les Paramètres. */
+main .srv-tabs button.on { color: var(--accent2); border-bottom-color: var(--accent2); }
+main .reco-cap, main .reco-line { color: var(--accent2); }
+main p.ok { color: var(--ok); }
+
+.toast, .host-log { user-select: text; }
+input, textarea { user-select: text; }
+
+/* Notifications cachées derrière les fenêtres :
+   Les toasts (z-index 20) passaient sous l'éditeur de texture (40), le menu et le fantôme de l'éditeur de mod (55/60). */
+.toasts { z-index: 80; }
+
+/* Texte illisible sur fond sombre :
+   pyskin.css donne aux <button> une couleur sombre (--on, pour les boutons dégradés). Le menu d'actions de l'éditeur de mod
+   et l'arborescence du code Java ont un fond sombre mais ne redéfinissaient pas la couleur : texte vert foncé sur noir. */
+.mme-menu button, .mme-tree button { color: var(--text); font-weight: 600; }
+
+/* la console faisait calc(100vh - 130px) : avec la barre d'outils et la zone de saisie, le champ d'envoi sortait de l'écran */
+#aiConsole { height: calc(100vh - 340px); min-height: 220px; word-break: normal; overflow-wrap: anywhere; }
+/* le <textarea> n'avait aucune largeur définie dans un conteneur flex : il restait minuscule */
+#aiText { flex: 1 1 auto; min-width: 0; resize: vertical; }
+
+/* cartes de mondes : 420 px minimum débordait des petites fenêtres */
+#worldList { grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
+/* Boost FPS : encadré de résultat vide affiché en permanence */
+#boostResult:empty { display: none; }

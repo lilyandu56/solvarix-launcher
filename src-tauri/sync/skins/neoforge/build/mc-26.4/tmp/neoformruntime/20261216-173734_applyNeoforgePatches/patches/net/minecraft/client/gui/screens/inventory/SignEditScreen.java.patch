@@ -1,0 +1,12 @@
+--- a/net/minecraft/client/gui/screens/inventory/SignEditScreen.java
++++ b/net/minecraft/client/gui/screens/inventory/SignEditScreen.java
+@@ -18,7 +_,8 @@
+     private static final int TEXT_Y_OFFSET = -26;
+     private static final int TEXT_SPACING = 10;
+     private final int displayedHeight;
+-    private final Identifier texture = Identifier.withDefaultNamespace("textures/gui/signs/" + this.woodType.name() + ".png");
++    // Neo: take namespace from wood type name into account
++    private final Identifier texture = Identifier.parse(this.woodType.name() + ".png").withPrefix("textures/gui/signs/");
+ 
+     public SignEditScreen(SignBlockEntity sign, SignTextSlot slot, boolean shouldFilter) {
+         super(sign, slot, shouldFilter);

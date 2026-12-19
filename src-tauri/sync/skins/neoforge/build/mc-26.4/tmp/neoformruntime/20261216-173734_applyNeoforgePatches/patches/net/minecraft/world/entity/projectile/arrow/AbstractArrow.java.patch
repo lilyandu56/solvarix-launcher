@@ -1,0 +1,31 @@
+--- a/net/minecraft/world/entity/projectile/arrow/AbstractArrow.java
++++ b/net/minecraft/world/entity/projectile/arrow/AbstractArrow.java
+@@ -185,6 +_,9 @@
+ 
+         if (this.isInWaterOrRain()) {
+             this.clearFire();
++        } else if (this.isInFluidMatching(this, (entity, fluid, _) -> entity.canFluidExtinguish(fluid.value()))) {
++            // Neo: allow non-water fluids to extinguish burning arrows
++            this.clearFire();
+         }
+ 
+         if (this.isInGround() && physicsEnabled) {
+@@ -281,11 +_,17 @@
+ 
+             if (entitiesHit.isEmpty()) {
+                 if (this.isAlive() && blockHitResult.getType() != HitResult.Type.MISS) {
++                    if (net.neoforged.neoforge.event.EventHooks.onProjectileImpact(this, blockHitResult)) {
++                        break;
++                    }
+                     this.hitTargetOrDeflectSelf(blockHitResult);
+                     this.needsSync = true;
+                 }
+                 break;
+-            } else if (this.isAlive() && !this.noPhysics) {
++            } else if (this.isAlive() && !this.noPhysics && firstEntityHit.getType() != HitResult.Type.MISS) {
++                if (net.neoforged.neoforge.event.EventHooks.onProjectileImpact(this, firstEntityHit)) {
++                    break;
++                }
+                 ProjectileDeflection deflection = this.hitTargetsOrDeflectSelf(entitiesHit);
+                 this.needsSync = true;
+                 if (this.getPierceLevel() > 0 && deflection == ProjectileDeflection.NONE) {

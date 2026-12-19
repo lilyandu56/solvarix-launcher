@@ -1,0 +1,28 @@
+/* ════════════════════════════════════════════════════════════════════
+   SOLVARIX · wow3 — allègement visuel (style Minecraft, angles droits).
+   Chargé APRÈS wow2.css. Visuel uniquement.
+   Objectif : une page = un message clair. Textes secondaires tronqués sur une ligne,
+   bandeaux plus bas, espacement régulier entre blocs.
+   ════════════════════════════════════════════════════════════════════ */
+
+/* bandeau de la boutique : moins haut, titre plus net */
+html body .page > header.sh-hero { max-height: 150px; overflow: hidden; }
+html body .page > header.sh-hero h2 { font-size: 26px; line-height: 1.1; }
+html body .page > header.sh-hero p { font-size: 12.5px; max-width: 46ch; }
+
+/* sélecteur d'onglets : un seul bloc net */
+html body :is(.sh-tabs) { margin-top: 10px; }
+
+/* cartes : description sur une seule ligne, pas de pavé de texte */
+html body .sh-q p, html body .sh-card p, html body .sh-q .desc, html body .sh-card .desc {
+  display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; margin: 2px 0 0;
+}
+
+/* sections : titres de bloc plus discrets, espacement régulier */
+html body .sh-sec { margin-top: 18px; }
+html body .sh-sec h3 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #dfe4f2; }
+
+/* barre latérale : une seule ligne par entrée, pas de légende inutile */
+html body #nav .nav-group > label { font-size: 10.5px; padding: 6px 10px; }
+html body #nav button { font-size: 13px; }
+html body .side .brand small, html body .side .brand-sub { display: none; }

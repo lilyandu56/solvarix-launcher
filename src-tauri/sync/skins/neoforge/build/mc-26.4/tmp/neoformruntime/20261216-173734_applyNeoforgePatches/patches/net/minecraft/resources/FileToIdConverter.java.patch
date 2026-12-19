@@ -1,0 +1,13 @@
+--- a/net/minecraft/resources/FileToIdConverter.java
++++ b/net/minecraft/resources/FileToIdConverter.java
+@@ -7,7 +_,9 @@
+ import net.minecraft.server.packs.resources.Resource;
+ import net.minecraft.server.packs.resources.ResourceManager;
+ 
+-public record FileToIdConverter(String prefix, String extension) {
++import net.neoforged.neoforge.common.extensions.FileToIdConverterExtension;
++
++public record FileToIdConverter(String prefix, String extension) implements FileToIdConverterExtension {
+     public static FileToIdConverter json(String prefix) {
+         return new FileToIdConverter(prefix, ".json");
+     }

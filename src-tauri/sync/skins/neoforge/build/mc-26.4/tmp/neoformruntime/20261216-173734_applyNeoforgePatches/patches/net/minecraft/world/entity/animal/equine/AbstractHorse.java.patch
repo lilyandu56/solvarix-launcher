@@ -1,0 +1,37 @@
+--- a/net/minecraft/world/entity/animal/equine/AbstractHorse.java
++++ b/net/minecraft/world/entity/animal/equine/AbstractHorse.java
+@@ -344,9 +_,12 @@
+     @Override
+     protected void playStepSound(BlockPos pos, BlockState blockState) {
+         if (!blockState.liquid()) {
+-            BlockState aboveState = this.level().getBlockState(pos.above());
++            BlockPos abovePos = pos.above();
++            BlockState aboveState = this.level().getBlockState(abovePos);
+             BlockState stepSoundBlockState = aboveState.is(Blocks.SNOW) ? aboveState : blockState;
+-            Optional<Holder<BlockSoundSet>> blockSoundSetHolder = stepSoundBlockState.getSoundsAsHolder(this.level());
++            BlockPos stepSoundPos = aboveState.is(Blocks.SNOW) ? abovePos : pos;
++            // Neo: use level-sensitive sound set getter
++            Optional<Holder<BlockSoundSet>> blockSoundSetHolder = stepSoundBlockState.getSoundsAsHolder(this.level(), stepSoundPos, this);
+             BlockSoundSet blockSoundSet = blockSoundSetHolder.map(Holder::value).orElse(BlockSoundSet.EMPTY);
+             if (this.isVehicle() && this.canGallop) {
+                 this.gallopSoundCounter++;
+@@ -764,6 +_,7 @@
+         Vec3 movement = this.getDeltaMovement();
+         this.setDeltaMovement(movement.x, impulse, movement.z);
+         this.needsSync = true;
++        net.neoforged.neoforge.common.CommonHooks.onLivingJump(this);
+         if (input.z > 0.0) {
+             float sin = Mth.sin(this.getYRot() * (float) (Math.PI / 180.0));
+             float cos = Mth.cos(this.getYRot() * (float) (Math.PI / 180.0));
+@@ -1031,6 +_,11 @@
+ 
+     public int getInventoryColumns() {
+         return 0;
++    }
++
++    /// Neo: {@return the horse inventory}
++    public net.minecraft.world.Container getInventory() {
++        return this.inventory;
+     }
+ 
+     private class MountPanicGoal extends PanicGoal {

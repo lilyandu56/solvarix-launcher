@@ -1,0 +1,34 @@
+--- a/net/minecraft/client/renderer/texture/atlas/SpriteResourceLoader.java
++++ b/net/minecraft/client/renderer/texture/atlas/SpriteResourceLoader.java
+@@ -21,13 +_,15 @@
+ import org.jspecify.annotations.Nullable;
+ import org.slf4j.Logger;
+ 
++import net.neoforged.neoforge.client.extensions.SpriteResourceLoaderExtension;
++
+ @FunctionalInterface
+ @OnlyIn(Dist.CLIENT)
+-public interface SpriteResourceLoader {
++public interface SpriteResourceLoader extends SpriteResourceLoaderExtension {
+     Logger LOGGER = LogUtils.getLogger();
+ 
+     static SpriteResourceLoader create(Set<MetadataSectionType<?>> additionalMetadataSections) {
+-        return (spriteLocation, resource) -> {
++        return (spriteLocation, resource, constructor) -> {
+             Optional<AnimationMetadataSection> animationInfo;
+             Optional<TextureMetadataSection> textureInfo;
+             List<MetadataSectionType.WithValue<?>> additionalMetadata;
+@@ -68,9 +_,11 @@
+                 frameSize = new FrameSize(image.getWidth(), image.getHeight());
+             }
+ 
+-            return new SpriteContents(spriteLocation, frameSize, image, animationInfo, additionalMetadata, textureInfo);
++            return constructor.create(spriteLocation, frameSize, image, animationInfo, additionalMetadata, textureInfo);
+         };
+     }
+ 
+-    @Nullable SpriteContents loadSprite(Identifier spriteLocation, Resource resource);
++    default @Nullable SpriteContents loadSprite(Identifier spriteLocation, Resource resource) {
++        return this.loadSprite(spriteLocation, resource, SpriteContents::new);
++    }
+ }

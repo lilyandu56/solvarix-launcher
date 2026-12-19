@@ -1,0 +1,17 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="MIT"
+
+[[mods]]
+modId="solvarixsync"
+version="1.0.0"
+displayName="SolvarixSync"
+
+[[mixins]]
+config="solvarixsync.mixins.json"
+
+[[dependencies.solvarixsync]]
+modId="minecraft"
+type="required"
+versionRange="[26.4,26.5)"
+side="CLIENT"

@@ -1,0 +1,13 @@
+--- a/net/minecraft/advancements/AdvancementHolder.java
++++ b/net/minecraft/advancements/AdvancementHolder.java
+@@ -9,7 +_,9 @@
+ import net.minecraft.resources.ResourceKey;
+ import org.jspecify.annotations.Nullable;
+ 
+-public record AdvancementHolder(Identifier id, Advancement value) {
++import net.neoforged.neoforge.common.extensions.AdvancementHolderExtension;
++
++public record AdvancementHolder(Identifier id, Advancement value) implements AdvancementHolderExtension {
+     public static final StreamCodec<RegistryFriendlyByteBuf, AdvancementHolder> STREAM_CODEC = StreamCodec.composite(
+         Identifier.STREAM_CODEC, AdvancementHolder::id, Advancement.STREAM_CODEC, AdvancementHolder::value, AdvancementHolder::new
+     );

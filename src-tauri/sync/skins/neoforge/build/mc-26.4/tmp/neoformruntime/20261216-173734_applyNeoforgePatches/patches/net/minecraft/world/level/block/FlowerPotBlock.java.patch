@@ -1,0 +1,87 @@
+--- a/net/minecraft/world/level/block/FlowerPotBlock.java
++++ b/net/minecraft/world/level/block/FlowerPotBlock.java
+@@ -27,15 +_,48 @@
+ import net.minecraft.world.phys.shapes.CollisionContext;
+ import net.minecraft.world.phys.shapes.VoxelShape;
+ 
+-public class FlowerPotBlock extends Block {
++import net.neoforged.neoforge.common.extensions.FlowerPotBlockExtension;
++
++public class FlowerPotBlock extends Block implements FlowerPotBlockExtension {
+     private static final Map<Block, Block> POTTED_BY_CONTENT = new HashMap<>();
+     private static final VoxelShape SHAPE = Block.column(6.0, 0.0, 6.0);
++    /// Neo: Field accesses are redirected to [#getPotted()] with a coremod.
+     private final Block potted;
++    /// Neo: holds the empty variant of this pot or null if this is an empty pot
++    private final java.util.function.@org.jspecify.annotations.Nullable Supplier<FlowerPotBlock> emptyPot;
++    /// Neo: holds the flower block planted in this pot or AIR if this pot is empty
++    private final java.util.function.Supplier<? extends Block> flowerDelegate;
+ 
++    /// @deprecated Neo: Use the other constructors for [empty pots][#FlowerPotBlock(Properties)] and [full pots][#FlowerPotBlock(java.util.function.Supplier, java.util.function.Supplier, Properties)].
++    @Deprecated
+     public FlowerPotBlock(Block potted, BlockBehaviour.Properties properties) {
+         super(properties);
+-        this.potted = potted;
+-        POTTED_BY_CONTENT.put(potted, this);
++        this.potted = null; // Unused, redirected by coremod
++        this.flowerDelegate = () -> potted;
++        // If we're constructing the empty pot at Blocks.FLOWER_POT, then the field will be null
++        this.emptyPot = Blocks.FLOWER_POT == null ? null : () -> (FlowerPotBlock) Blocks.FLOWER_POT;
++    }
++
++    /// Neo: Constructs a flower pot with the given empty pot and potted flower/plant.
++    /// For mod use, eliminates the need to extend this class, and prevents modded flower pots from altering vanilla behavior.
++    ///
++    /// Use the [other constructor][#FlowerPotBlock(Properties)] for constructing empty pots.
++    ///
++    /// @param emptyPot The empty pot for this pot
++    /// @param potted   The potted flower/plant
++    public FlowerPotBlock(java.util.function.Supplier<FlowerPotBlock> emptyPot, java.util.function.Supplier<? extends Block> potted, BlockBehaviour.Properties properties) {
++        super(properties);
++        this.potted = null; // Neo: unused, redirected by coremod
++        this.flowerDelegate = java.util.Objects.requireNonNull(potted, "Use single-parameter constructor instead for empty pots");
++        this.emptyPot = java.util.Objects.requireNonNull(emptyPot, "Use single-parameter constructor instead for empty pots");
++    }
++
++    /// Neo: Constructs an empty flower pot.
++    public FlowerPotBlock(BlockBehaviour.Properties properties) {
++        super(properties);
++        this.potted = null; // Neo: unused, redirected by coremod
++        this.flowerDelegate = () -> Blocks.AIR;
++        this.emptyPot = null;
+     }
+ 
+     @Override
+@@ -48,7 +_,7 @@
+         ItemStack itemStack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hitResult
+     ) {
+         BlockState newContents = (itemStack.getItem() instanceof BlockItem blockItem
+-                ? POTTED_BY_CONTENT.getOrDefault(blockItem.getBlock(), Blocks.AIR)
++                ? this.emptyPot == null ? this.getFullPot(blockItem.getBlock()) : Blocks.AIR
+                 : Blocks.AIR)
+             .defaultBlockState();
+         if (newContents.isAir()) {
+@@ -77,7 +_,7 @@
+             player.drop(plant, false, Prediction.PREDICTED);
+         }
+ 
+-        level.setBlockAndUpdate(pos, Blocks.FLOWER_POT.defaultBlockState());
++        level.setBlockAndUpdate(pos, this.getEmptyPot().defaultBlockState());
+         level.gameEvent(player, GameEvent.BLOCK_CHANGE, pos);
+         return InteractionResult.SUCCESS;
+     }
+@@ -108,7 +_,13 @@
+     }
+ 
+     public Block getPotted() {
+-        return this.potted;
++        return this.flowerDelegate.get();
++    }
++
++    /// Neo: {@return the empty variant of this pot or this pot if it is itself the empty pot}
++    @Override
++    public FlowerPotBlock getEmptyPot() {
++        return this.emptyPot == null ? this : this.emptyPot.get();
+     }
+ 
+     @Override

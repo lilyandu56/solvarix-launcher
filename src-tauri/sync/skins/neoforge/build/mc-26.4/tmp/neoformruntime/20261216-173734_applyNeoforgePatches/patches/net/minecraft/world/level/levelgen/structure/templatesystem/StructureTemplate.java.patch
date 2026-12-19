@@ -1,0 +1,99 @@
+--- a/net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate.java
++++ b/net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate.java
+@@ -228,7 +_,7 @@
+         for (StructureTemplate.StructureBlockInfo blockInfo : settings.getRandomPalette(this.palettes, position).blocks(block)) {
+             BlockPos blockPos = absolute ? calculateRelativePosition(settings, blockInfo.pos).offset(position) : blockInfo.pos;
+             if (boundingBox == null || boundingBox.isInside(blockPos)) {
+-                result.add(new StructureTemplate.StructureBlockInfo(blockPos, blockInfo.state.rotate(settings.getRotation()), blockInfo.nbt));
++                result.add(new StructureTemplate.StructureBlockInfo(blockPos, blockInfo.state.rotate(settings.getRotation()), net.neoforged.neoforge.common.CommonHooks.captureStructureRotation(blockInfo.nbt, settings.getRotation())));
+             }
+         }
+ 
+@@ -245,6 +_,11 @@
+         return transform(pos, settings.getMirror(), settings.getRotation(), settings.getRotationPivot());
+     }
+ 
++    /// Neo: {@return the given position transformed according to the given settings}
++    public static Vec3 transformedVec3d(StructurePlaceSettings settings, Vec3 pos) {
++        return transform(pos, settings.getMirror(), settings.getRotation(), settings.getRotationPivot());
++    }
++
+     public boolean placeInWorld(
+         ServerLevelAccessor level,
+         BlockPos position,
+@@ -272,7 +_,8 @@
+             int maxX = Integer.MIN_VALUE;
+             int maxY = Integer.MIN_VALUE;
+             int maxZ = Integer.MIN_VALUE;
+-            List<StructureTemplate.StructureBlockInfo> processedBlockInfoList = processBlockInfos(level, position, referencePos, settings, blockInfoList);
++            // Neo: add template context to block processing
++            List<StructureTemplate.StructureBlockInfo> processedBlockInfoList = processBlockInfos(level, position, referencePos, settings, blockInfoList, this);
+ 
+             try (ProblemReporter.ScopedCollector reporter = new ProblemReporter.ScopedCollector(LOGGER)) {
+                 for (StructureTemplate.StructureBlockInfo blockInfo : processedBlockInfoList) {
+@@ -302,6 +_,7 @@
+                                     blockEntity.loadWithComponents(
+                                         TagValueInput.create(reporter.forChild(blockEntity.problemPath()), level.registryAccess(), blockInfo.nbt)
+                                     );
++                                    net.neoforged.neoforge.common.CommonHooks.applyStructureRotation(blockEntity, blockInfo.nbt, settings);
+                                 }
+                             }
+ 
+@@ -395,6 +_,8 @@
+                         boundingBox,
+                         settings.shouldFinalizeEntities(),
+                         reporter
++                        // Neo: add placement settings context
++                        , settings
+                     );
+                 }
+             }
+@@ -429,6 +_,8 @@
+         });
+     }
+ 
++    /// @deprecated Neo: Use [#processBlockInfos(ServerLevelAccessor, BlockPos, BlockPos, StructurePlaceSettings, List, StructureTemplate)] instead.
++    @Deprecated
+     public static List<StructureTemplate.StructureBlockInfo> processBlockInfos(
+         ServerLevelAccessor level,
+         BlockPos position,
+@@ -436,6 +_,10 @@
+         StructurePlaceSettings settings,
+         List<StructureTemplate.StructureBlockInfo> blockInfoList
+     ) {
++        return processBlockInfos(level, position, referencePos, settings, blockInfoList, null);
++    }
++
++    public static List<StructureTemplate.StructureBlockInfo> processBlockInfos(ServerLevelAccessor level, BlockPos position, BlockPos referencePos, StructurePlaceSettings settings, List<StructureTemplate.StructureBlockInfo> blockInfoList, @Nullable StructureTemplate template) {
+         List<StructureTemplate.StructureBlockInfo> originalBlockInfoList = new ArrayList<>();
+         List<StructureTemplate.StructureBlockInfo> processedBlockInfoList = new ArrayList<>();
+         boolean processOnlyInCurrentChunk = true;
+@@ -458,7 +_,8 @@
+                 Iterator<StructureProcessor> iterator = settings.getProcessors().iterator();
+ 
+                 while (processedBlockInfo != null && iterator.hasNext()) {
+-                    processedBlockInfo = iterator.next().processBlock(level, position, referencePos, blockInfo.pos, processedBlockInfo, settings);
++                    // Neo: add additional context to block processing
++                    processedBlockInfo = iterator.next().processBlock(level, position, referencePos, blockInfo, processedBlockInfo, settings, template);
+                 }
+ 
+                 if (processedBlockInfo != null) {
+@@ -484,13 +_,14 @@
+         @Nullable BoundingBox boundingBox,
+         boolean finalizeEntities,
+         ProblemReporter problemReporter
++        , StructurePlaceSettings settings // Neo: add placement settings context
+     ) {
+-        for (StructureTemplate.StructureEntityInfo entityInfo : this.entityInfoList) {
+-            BlockPos blockPos = transform(entityInfo.blockPos, mirror, rotation, pivot).offset(position);
++        for (StructureTemplate.StructureEntityInfo entityInfo : net.neoforged.neoforge.common.CommonHooks.processStructureEntityInfos(this, level, position, settings, this.entityInfoList)) {
++            // Neo: Position will have already been transformed by processEntityInfos()
++            BlockPos blockPos = entityInfo.blockPos;
+             if (boundingBox == null || boundingBox.isInside(blockPos)) {
+                 CompoundTag tag = entityInfo.nbt.copy();
+-                Vec3 relativePos = transform(entityInfo.pos, mirror, rotation, pivot);
+-                Vec3 pos = relativePos.add(position.getX(), position.getY(), position.getZ());
++                Vec3 pos = entityInfo.pos; // Neo: Position will have already been transformed by processEntityInfos()
+                 ListTag posTag = new ListTag();
+                 posTag.add(DoubleTag.valueOf(pos.x));
+                 posTag.add(DoubleTag.valueOf(pos.y));

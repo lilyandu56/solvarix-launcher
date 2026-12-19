@@ -1,0 +1,41 @@
+--- a/net/minecraft/world/level/storage/SavedDataStorage.java
++++ b/net/minecraft/world/level/storage/SavedDataStorage.java
+@@ -107,7 +_,8 @@
+         data.setDirty();
+     }
+ 
+-    public CompoundTag readTagFromDisk(Path dataFile, DataFixTypes type, int newVersion) throws IOException {
++    // Neo: make the data fix type nullable
++    public CompoundTag readTagFromDisk(Path dataFile, @Nullable DataFixTypes type, int newVersion) throws IOException {
+         try (
+             InputStream in = Files.newInputStream(dataFile);
+             PushbackInputStream inputStream = new PushbackInputStream(new FastBufferedInputStream(in), 2);
+@@ -121,8 +_,19 @@
+                 }
+             }
+ 
++            // Neo: bail early if not data fix type is provided
++            if (type == null) {
++                return tag;
++            }
++
+             int version = NbtUtils.getDataVersion(tag, 1343);
+             return type.update(this.fixerUpper, tag, version, newVersion);
++        } finally {
++            // Neo: delete any temporary files so that we don't inflate disk space unnecessarily.
++            this.pendingWriteFuture = this.pendingWriteFuture.thenRunAsync(
++                () -> net.neoforged.neoforge.common.IOUtilities.tryCleanupTempFiles(this.dataFolder, dataFile.getFileName().toString()),
++                Util.ioPool()
++            );
+         }
+     }
+ 
+@@ -209,7 +_,7 @@
+ 
+         try {
+             FileUtil.createDirectoriesSafe(path.getParent());
+-            NbtIo.writeCompressed(tag, path);
++            net.neoforged.neoforge.common.IOUtilities.writeNbtCompressed(tag, path);
+         } catch (IOException e) {
+             LOGGER.error("Could not save data to {}", path.getFileName(), e);
+         }

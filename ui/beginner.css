@@ -1,0 +1,34 @@
+/* Accueil : toujours ouvert, sans flèche ni action de repli */
+html body #nav .nav-group[data-nav-group="home"] > label { cursor: default; }
+html body #nav .nav-group[data-nav-group="home"] > label::after { content: ""; }
+html body #nav .nav-group[data-nav-group="home"] > label:hover { background: transparent; color: inherit; }
+html body #nav .nav-group[data-nav-group="home"] > button { display: flex !important; }
+/* Aide pour débutants */
+.sx-guide { margin: 12px 0; }
+.sx-guide-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sx-guide-h h3 { margin: 0; }
+.sx-guide-h button { margin-left: 6px; }
+.sx-steps { margin: 10px 0 0; padding-left: 22px; display: grid; gap: 8px; }
+.sx-steps li b { display: block; }
+.sx-steps li span { color: var(--muted); font-size: 13px; }
+.sx-help { display: grid; gap: 12px; padding: 4px 2px 24px; }
+.sx-glossary { margin: 8px 0 0; display: grid; gap: 4px 14px; grid-template-columns: minmax(120px, 190px) 1fr; }
+.sx-glossary dt { font-weight: 700; }
+.sx-glossary dd { margin: 0; color: var(--muted); }
+.sx-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+#niLoaderHelp { margin: 4px 0 8px; }
+@media (max-width: 640px) { .sx-glossary { grid-template-columns: 1fr; } .sx-glossary dd { margin-bottom: 6px; } }
+/* Paramètres › MCP */
+.mcp-panel { margin-top: 12px; }
+.mcp-state { margin: 8px 0; font-weight: 600; }
+.mcp-state.ok { color: #4ade80; }
+.mcp-state.bad { color: #f87171; }
+.mcp-tuto { margin-top: 12px; display: grid; gap: 8px; }
+.mcp-tuto h4 { margin: 0; font-size: 16px; }
+.mcp-tuto details { border: 1px solid rgba(255,255,255,.12); padding: 8px 12px; }
+.mcp-tuto summary { cursor: pointer; font-weight: 700; }
+.mcp-tuto ol, .mcp-tuto ul { margin: 6px 0; padding-left: 22px; display: grid; gap: 4px; }
+.mcp-code { display: flex; gap: 6px; align-items: flex-start; margin: 4px 0 8px; }
+.mcp-code pre { flex: 1; margin: 0; padding: 8px 10px; background: rgba(0,0,0,.35); font: 12px/1.4 Consolas, monospace; overflow-x: auto; white-space: pre-wrap; word-break: break-all; user-select: text; }
+.mcp-code button { flex: none; }
+.mcp-tuto code { background: rgba(0,0,0,.3); padding: 1px 5px; }

@@ -1,0 +1,74 @@
+--- a/net/minecraft/server/packs/repository/PackRepository.java
++++ b/net/minecraft/server/packs/repository/PackRepository.java
+@@ -23,7 +_,8 @@
+     private List<Pack> selected = ImmutableList.of();
+ 
+     public PackRepository(RepositorySource... sources) {
+-        this.sources = ImmutableSet.copyOf(sources);
++        // Neo: This needs to be a mutable set, so that we can add to it later on.
++        this.sources = new java.util.LinkedHashSet<>(List.of(sources));
+     }
+ 
+     public static String displayPackList(Collection<Pack> packs) {
+@@ -37,10 +_,13 @@
+     }
+ 
+     private Map<String, Pack> discoverAvailable() {
+-        Map<String, Pack> discovered = new TreeMap<>();
++        // Neo: sort packs within a source by name, between sources according to source order
++        Map<String, Pack> discovered = new java.util.LinkedHashMap<>();
+ 
+         for (RepositorySource source : this.sources) {
+-            source.loadPacks(pack -> discovered.put(pack.getId(), pack));
++            Map<String, Pack> sourceMap = new TreeMap<>();
++            source.loadPacks(pack -> pack.streamSelfAndChildren().forEach(p -> sourceMap.put(p.getId(), p)));
++            discovered.putAll(sourceMap);
+         }
+ 
+         return ImmutableMap.copyOf(discovered);
+@@ -80,11 +_,12 @@
+     }
+ 
+     public List<Pack> rebuildSelected(Collection<String> selectedNames) {
+-        List<Pack> selectedAndPresent = this.getAvailablePacks(selectedNames).collect(Util.toMutableList());
++        List<Pack> selectedAndPresent = net.neoforged.neoforge.resource.ResourcePackLoader.expandAndRemoveRootChildren(this.getAvailablePacks(selectedNames), this.available.values());
+ 
+         for (Pack pack : this.available.values()) {
+             if (pack.isRequired() && !selectedAndPresent.contains(pack)) {
+-                pack.getDefaultPosition().insert(selectedAndPresent, pack, Pack::selectionConfig, false);
++                int i = pack.getDefaultPosition().insert(selectedAndPresent, pack, Pack::selectionConfig, false);
++                selectedAndPresent.addAll(i + 1, pack.getChildren());
+             }
+         }
+ 
+@@ -96,7 +_,8 @@
+     }
+ 
+     public Collection<String> getAvailableIds() {
+-        return this.available.keySet();
++        // Neo: exclude hidden packs
++        return this.available.values().stream().filter(p -> !p.isHidden()).map(Pack::getId).collect(ImmutableSet.toImmutableSet());
+     }
+ 
+     public Collection<Pack> getAvailablePacks() {
+@@ -104,7 +_,8 @@
+     }
+ 
+     public Collection<String> getSelectedIds() {
+-        return this.selected.stream().map(Pack::getId).collect(ImmutableSet.toImmutableSet());
++        // Neo: exclude hidden packs
++        return this.selected.stream().filter(p -> !p.isHidden()).map(Pack::getId).collect(ImmutableSet.toImmutableSet());
+     }
+ 
+     public FeatureFlagSet getRequestedFeatureFlags() {
+@@ -125,5 +_,10 @@
+ 
+     public List<PackResources> openAllSelected() {
+         return this.selected.stream().flatMap(Pack::open).collect(ImmutableList.toImmutableList());
++    }
++
++    /// Neo: add the given source to this repository
++    public synchronized void addPackFinder(RepositorySource packFinder) {
++        this.sources.add(packFinder);
+     }
+ }

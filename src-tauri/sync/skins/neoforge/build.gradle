@@ -1,0 +1,18 @@
+plugins { id 'java-library'; id 'net.neoforged.moddev' version '2.0.147' }
+group = 'com.solvarixmods'
+layout.buildDirectory = file("build/mc-${project.mc_label}")
+base { archivesName = "solvarixsync-neoforge-${project.mc_label}" }
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+neoForge {
+	version = project.neo_version
+	runs { client { client() } }
+	mods { solvarixsync { sourceSet sourceSets.main } }
+}
+// meme code que Fabric : core + common-26 ; seul le point d'entree change
+sourceSets { main { if (project.gui == "lite") { java { srcDirs = ["../core", "../compat/gui-lite/java", "src/main/java"] }; resources { srcDirs = ["src/main/resources", "../compat/gui-lite/resources"] } } else { java { srcDir "../core"; srcDir "../common-26/java"; srcDir "../compat/picker-${project.picker}/java"; srcDir "../compat/gui-${project.gui}/java" }; resources { srcDir "../common-26/resources" } } } }
+tasks.withType(JavaCompile).configureEach { it.options.encoding = "UTF-8" }
+processResources {
+	inputs.property "version", project.version
+	inputs.property "mc_range", project.mc_range
+	filesMatching("META-INF/neoforge.mods.toml") { expand "version": project.version, "mc_range": project.mc_range }
+}
