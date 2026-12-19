@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag à compiler (ex: v26.12.8)"
+        description: "Tag à compiler (ex: v26.12.8 ou 26.12.8)"
         required: true
       private_repo:
         description: "Dépôt privé où ajouter le .dmg (ex: lilyandu56/SolvarixLauncher)"
@@ -40,7 +40,6 @@ jobs:
           img.save("src-tauri/icons/icon.png", "PNG")
           img.save("src-tauri/icons/icon.ico", format="ICO",
                    sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])
-          # Vérification : toutes les entrées PNG de l'ICO doivent être RGBA (color type 6)
           data = open("src-tauri/icons/icon.ico","rb").read()
           import struct
           n = struct.unpack_from("<H", data, 4)[0]
@@ -59,9 +58,9 @@ jobs:
       - name: Créer le .dmg avec hdiutil
         run: |
           TAG="${{ inputs.tag || github.ref_name }}"
+          case "$TAG" in v*) ;; *) TAG="v$TAG" ;; esac
           APP=$(find src-tauri/target/release/bundle/macos -maxdepth 1 -name "*.app" | head -n1)
           test -n "$APP"
-          echo "App : $APP"
           mkdir -p dmg-src
           cp -R "$APP" dmg-src/
           ln -s /Applications dmg-src/Applications
@@ -86,8 +85,15 @@ jobs:
       - name: Ajouter le .dmg à la release privée
         env:
           GH_TOKEN: ${{ secrets.PRIVATE_UPLOAD_TOKEN }}
-          TAG: ${{ inputs.tag }}
+          RAW_TAG: ${{ inputs.tag }}
           PRIVATE_REPO: ${{ inputs.private_repo }}
         run: |
+          case "$RAW_TAG" in v*) TAG="$RAW_TAG" ;; *) TAG="v$RAW_TAG" ;; esac
+          echo "Dépôt : $PRIVATE_REPO | Tag : $TAG"
+          if ! gh release view "$TAG" --repo "$PRIVATE_REPO" >/dev/null 2>&1; then
+            echo "ERREUR : release $TAG introuvable dans $PRIVATE_REPO."
+            echo "Causes possibles : tag inexistant, ou PRIVATE_UPLOAD_TOKEN sans accès à ce dépôt (Contents : Read and write)."
+            exit 1
+          fi
           gh release upload "$TAG" Solvarix-*-macos.dmg --repo "$PRIVATE_REPO" --clobber
           echo "Ajouté à $PRIVATE_REPO ($TAG)"
