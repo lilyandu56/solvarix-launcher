@@ -31,6 +31,17 @@ jobs:
       - name: Installer la CLI Tauri
         run: cargo install tauri-cli --version "^2" --locked
 
+      - name: Convertir l'icône en RGBA (requis par Tauri pour macOS)
+        run: |
+          python3 -m pip install --quiet --break-system-packages pillow || python3 -m pip install --quiet pillow
+          python3 - <<'EOF'
+          from PIL import Image
+          for f in ["src-tauri/icons/icon.png"]:
+              img = Image.open(f).convert("RGBA")
+              img.save(f, "PNG")
+              print("Converti en RGBA :", f, img.mode, img.size)
+          EOF
+
       - name: Compiler le .dmg
         working-directory: src-tauri
         run: cargo tauri build --bundles dmg app
