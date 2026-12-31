@@ -372,6 +372,21 @@ async fn play_flow(app: &AppHandle, st: &AppState, name: &str, world: Option<Str
             tokio::process::Command::new(&launcher).env("HORIZON_HOME", &gamedir).spawn()?;
             anyhow::bail!("Première utilisation : connectez votre compte Minecraft Java dans Horizon, installez et préparez une version, puis cliquez sur Jouer dans Solvarix.");
         }
+        rep.status("Recherche des mises à jour Horizon...");
+        let mut update = tokio::process::Command::new(&launcher);
+        update.arg("update").env("HORIZON_HOME", &gamedir);
+        #[cfg(windows)]
+        update.creation_flags(0x08000000);
+        match update.output().await {
+            Ok(output) => {
+                rep.log(&String::from_utf8_lossy(&output.stdout));
+                if !output.status.success() {
+                    rep.log("Mise à jour Horizon indisponible. Lancement de la version installée.");
+                    rep.log(&String::from_utf8_lossy(&output.stderr));
+                }
+            }
+            Err(error) => rep.log(&format!("Mise à jour Horizon indisponible : {error}")),
+        }
         rep.status("Démarrage de Horizon...");
         let mut command = tokio::process::Command::new(&launcher);
         command.args(["play", "--instance", "horizon"])
