@@ -1,6 +1,6 @@
 [package]
 name = "solvarix"
-version = "26.12.8"
+version = "26.12.9"
 description = "Solvarix - launcher Minecraft Java (Rust + Tauri)"
 edition = "2021"
 
