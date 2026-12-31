@@ -53,13 +53,15 @@ jobs:
 
       - name: Compiler l'app macOS (.app)
         working-directory: src-tauri
-        run: cargo tauri build --bundles app
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          cargo tauri build --target universal-apple-darwin --bundles app
 
       - name: Créer le .dmg avec hdiutil
         run: |
           TAG="${{ inputs.tag || github.ref_name }}"
           case "$TAG" in v*) ;; *) TAG="v$TAG" ;; esac
-          APP=$(find src-tauri/target/release/bundle/macos -maxdepth 1 -name "*.app" | head -n1)
+          APP=$(find src-tauri/target/universal-apple-darwin/release/bundle/macos -maxdepth 1 -name "*.app" | head -n1)
           test -n "$APP"
           mkdir -p dmg-src
           cp -R "$APP" dmg-src/

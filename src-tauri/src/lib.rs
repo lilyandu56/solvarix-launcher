@@ -23,6 +23,7 @@ mod music;
 mod smtc;
 mod mods;
 mod nbt;
+mod horizon;
 mod net;
 mod optifine;
 mod paladium;
@@ -361,30 +362,33 @@ async fn play_flow(app: &AppHandle, st: &AppState, name: &str, world: Option<Str
         }
     }
 
-    #[cfg(target_os = "windows")]
     if inst.loader.eq_ignore_ascii_case("vanilla") {
-        if let Some(local) = std::env::var_os("LOCALAPPDATA") {
-            let launcher = std::path::PathBuf::from(local)
-                .join("Programs/Horizon Launcher/horizon-launcher.exe");
-            if launcher.is_file() {
-                rep.status("Démarrage de Horizon...");
-                let mut command = tokio::process::Command::new(launcher);
-                command.args(["play", "--instance", "horizon"])
-                    .env("HORIZON_HOME", &gamedir)
-                    .creation_flags(0x08000000);
-                if let Some(world) = &world {
-                    command.arg("--world").arg(world);
-                }
-                let mut child = command.spawn()?;
-                let _ = app.emit("game-started", &inst.name);
-                *st.playing_name.lock().unwrap() = Some(inst.name.clone());
-                let result = child.wait().await;
-                *st.playing_name.lock().unwrap() = None;
-                let status = result?;
-                anyhow::ensure!(status.success(), "Horizon a quitté avec le statut {status}");
-                return Ok(0);
-            }
+        let launcher = horizon::launcher(rep).await?;
+        let versions = tokio::process::Command::new(&launcher)
+            .args(["versions", "--installed", "--json"]).output().await?;
+        anyhow::ensure!(versions.status.success(), "Impossible de lire les versions Horizon : {}", String::from_utf8_lossy(&versions.stderr));
+        let versions: Value = serde_json::from_slice(&versions.stdout)?;
+        if versions["installed"].as_array().is_some_and(|list| list.is_empty()) {
+            tokio::process::Command::new(&launcher).env("HORIZON_HOME", &gamedir).spawn()?;
+            anyhow::bail!("Première utilisation : connectez votre compte Minecraft Java dans Horizon, installez et préparez une version, puis cliquez sur Jouer dans Solvarix.");
         }
+        rep.status("Démarrage de Horizon...");
+        let mut command = tokio::process::Command::new(&launcher);
+        command.args(["play", "--instance", "horizon"])
+            .env("HORIZON_HOME", &gamedir);
+        #[cfg(windows)]
+        command.creation_flags(0x08000000);
+        if let Some(world) = &world {
+            command.arg("--world").arg(world);
+        }
+        let mut child = command.spawn()?;
+        let _ = app.emit("game-started", &inst.name);
+        *st.playing_name.lock().unwrap() = Some(inst.name.clone());
+        let result = child.wait().await;
+        *st.playing_name.lock().unwrap() = None;
+        let status = result?;
+        anyhow::ensure!(status.success(), "Horizon a quitté avec le statut {status}");
+        return Ok(0);
     }
     let mc = config::mc_dir();
     let mods_dir = content::prepare_instance_mods(&cfg, &inst).map_err(anyhow::Error::msg)?;
